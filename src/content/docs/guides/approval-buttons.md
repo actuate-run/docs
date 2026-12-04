@@ -19,7 +19,7 @@ Your code doesn't change. Whether the message gets buttons, and which kind, depe
 
 ## What the approver sees
 
-The message shows your `message`, then the run's input, then the **Approve** and **Reject** links as text, then two buttons. A button is one of two kinds:
+The message shows your `message`, then the **Approve** and **Reject** links as text, then a line saying to open the link to see the input the tool was called with (or, with `showInput: "notify"`, the input itself), then two buttons. A button is one of two kinds:
 
 - **Interactive buttons** decide in the chat. The person clicks, and the message changes to "Approved by Wei Tan at 14:02 UTC".
 - **Link buttons** open the same confirm page as the links in the text, where the person decides as with any [signed link](/docs/concepts/approvals/#how-the-links-work). They need no setup beyond the provider itself.
@@ -34,7 +34,7 @@ Each provider sends interactive buttons when it can verify the clicks, and link 
 
 On Slack and Discord, **Approve** is green and **Reject** is red. Actuate sends Slack messages as Block Kit, with the plain text as the notification. When a chat app refuses the buttons, Actuate sends the message again without them. It does this when Telegram answers `400` about a link button or its URL, when Slack answers `invalid_blocks`, `invalid_blocks_format` or `msg_blocks_too_long`, and when Discord answers `400` to a message with buttons. Any other error fails the delivery as usual.
 
-The input is the arguments the tool was called with, so the approver can check what will run, not only what your message says. Telegram shows it as `Input: {...}`, and Slack and Discord show it in a code block, so a link or mention in the input stays plain text. It is at most 1,000 characters, within the chat app's message limit (Telegram 4,096 characters, Discord 2,000). A longer input is cut, and says how many characters are left out and to open the link, which shows up to 4,000. The links are never cut for it. The message keeps the input after a decision, as a record of what was decided. Secret config values in it show as `[secret]`. Set `showInput: false` on the step to leave it out. See [what the approver sees](/docs/concepts/approvals/#what-the-approver-sees). It needs `@actuate/runtime` and `@actuate/providers` 0.7 or later.
+Approvers who decide with a button may never open the page that shows what the tool was called with. For them, set `showInput: "notify"` on the step: the message then carries the input after the links, as preformatted text (a Telegram `pre` block, a Slack preformatted block, a Discord code block that pings no one), so nothing in it renders as a link, mention or formatting. It holds every top-level key, each value shortened on its own, within the chat app's limit (Telegram 4,096 characters, Discord 2,000); when it doesn't fit, the message says to open the link. The links are never cut for it, and a decided message keeps it as a record of what was decided. The input is the caller's choice: read it as data, not instructions. It goes to everyone who can read the chat. See [what the approver sees](/docs/concepts/approvals/#what-the-approver-sees). It needs `@actuate/runtime` and `@actuate/providers` 0.7 or later.
 
 Buttons only appear on approvals sent to a `notify` recipient through your messaging channels. With [`notify: "owner"`](/docs/concepts/approvals/#send-the-links-to-yourself), the links reach you by email and on your alert channel, without buttons. WhatsApp and email (Resend) carry the links as text.
 

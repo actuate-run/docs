@@ -156,7 +156,7 @@ The `template` format sends your own JSON body, for services that expect particu
 | `{{approveUrl}}`, `{{rejectUrl}}` | An [approval request](#approval-requests)'s signed links. Empty on other messages |
 | `{{answerUrl}}` | A question's signed answer link. Empty on other messages |
 | `{{expiresAt}}` | When an approval request's or question's links expire, in ISO 8601 (`2026-11-07T09:00:00.000Z`). Empty on other messages |
-| `{{input}}` | The run's input on an [approval request](#approval-requests) or question, as compact JSON, at most 4,000 characters. Empty on other messages and when the step sets `showInput: false` |
+| `{{input}}` | The input the tool was called with, as text, on an [approval request](#approval-requests) or question whose step sets `showInput: "notify"`. Empty otherwise. Untrusted: show it as text, never as markup |
 | `{{approvePayload}}`, `{{rejectPayload}}` | The values that [decide an approval from your server](#decide-from-the-receiver), when a signing secret is set. Empty on other messages |
 
 Actuate escapes each value for JSON, without adding quotes, so put each placeholder inside a JSON string, as in `"{{text}}"` or `"Order update: {{text}}"`. A missing value becomes an empty string. Actuate checks the template when you save it, and refuses it with the reason if it has an unknown placeholder or isn't valid JSON once filled in.
@@ -199,7 +199,10 @@ In the `standard` format, the body carries an `approval` object:
     "approveUrl": "https://...",
     "rejectUrl": "https://...",
     "expiresAt": "2026-11-07T09:00:00.000Z",
-    "input": { "orderId": "ORD-1042", "amount": 480 }
+    "input": {
+      "text": "{\n  \"orderId\": \"ORD-1042\",\n  \"amount\": 480\n}",
+      "value": { "orderId": "ORD-1042", "amount": 480 }
+    }
   }
 }
 ```
@@ -212,11 +215,10 @@ In the `standard` format, the body carries an `approval` object:
 | `approveUrl`, `rejectUrl` | The signed links, for an approval |
 | `answerUrl` | The signed answer link, for a question |
 | `expiresAt` | When the links stop working, in ISO 8601 |
-| `input` | The run's input: the arguments the tool was called with, as Actuate validated and stored them. Secret config values become `[secret]`. Absent when the step sets [`showInput: false`](/docs/concepts/approvals/#what-the-approver-sees). Over 4,000 characters of JSON, it is the first 4,000 characters of the JSON, as a string |
-| `inputTruncated` | `true` when `input` was cut |
+| `input` | Only when the step sets [`showInput: "notify"`](/docs/concepts/approvals/#what-the-approver-sees): `text`, the input the tool was called with as Actuate shows it in messages (every top-level key, long values shortened, invisible characters escaped, secret config values as `[secret]`); `value`, the whole input, when its JSON is at most 4,000 characters; `notInSchema`, keys your input schema doesn't declare, which the run doesn't receive |
 | `decide` | `{ approve, reject, url }`, for [deciding from your server](#decide-from-the-receiver), on approvals when a signing secret is set |
 
-Show `input` next to `message`: your message is your actuator's own words, and the input is what the run will act on. `text` doesn't include it. Your endpoint receives the input whenever it receives the approval, so set `showInput: false` on steps whose input it shouldn't hold. `input` and `{{input}}` need `@actuate/runtime` and `@actuate/providers` 0.7 or later.
+With the default `showInput` (`"page"`), the body has no `input`, and `text` ends with "Open the link to see the input the tool was called with." With `"notify"`, show `input.text` next to `message` as plain, preformatted text, never as HTML or markdown: the caller of the tool chose it (an agent, maybe steered by a customer), so read it as data, not instructions. `text` doesn't include it. Your endpoint receives the input whenever it receives the approval. `input` and `{{input}}` need `@actuate/runtime` and `@actuate/providers` 0.7 or later.
 
 Only Actuate's own approval and input requests set `approval`. The runtime drops it from messages your code sends with `ctx.messaging.send`, so an actuator can't fake an approval card. The other messaging providers ignore it, and the text carries the same links either way.
 

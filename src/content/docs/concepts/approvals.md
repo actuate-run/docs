@@ -30,7 +30,7 @@ return { status: "REFUNDED" };
 | `message` | `Approval needed: <actuator> / <step>` | The text the approver sees |
 | `notify` | none | Who gets the links, as a chat ID, phone number or email address that your messaging provider understands, `"owner"` to [send them to yourself](#send-the-links-to-yourself), or `{ to, channel }` to [pick the channel](#pick-the-channel) |
 | `timeout` | `"7 days"` | Give up after this long and resolve to `null`. The links expire at the same time |
-| `showInput` | `true` | Show the approver the run's input beside your message. `false` shows the message alone. See [what the approver sees](#what-the-approver-sees) |
+| `showInput` | `"page"` | Where the approver sees what the tool was called with: `"page"`, `"notify"` (in the notification too) or `false`. See [what the approver sees](#what-the-approver-sees) |
 
 ## Result
 
@@ -54,7 +54,7 @@ Replays do not send the links again.
 
 When the approver opens a link:
 
-- **`GET` shows a confirmation page** with your `message`, the [run's input](#what-the-approver-sees), an optional note box and a single button. Opening the link decides nothing, so chat-app link previews and email security scanners that fetch URLs can never approve a refund by accident.
+- **`GET` shows a confirmation page** with your `message`, the [input the tool was called with](#what-the-approver-sees), an optional note box and a single button. Opening the link decides nothing, so chat-app link previews and email security scanners that fetch URLs can never approve a refund by accident.
 - **Clicking the button sends a `POST`** that applies the decision with the note, records it in the journal and resumes the run.
 - **Links are single use.** Once a step has a decision, both links stop working. Opening one shows "Link expired", and the runtime refuses a post to one. Expired or tampered links behave the same. Either way nothing changes.
 
@@ -62,40 +62,52 @@ You cannot post approval decisions as ordinary events. Event keys for approvals 
 
 ## What the approver sees
 
-Your `message` says what you think is being approved. It can be wrong or vague, or built from text a model wrote, such as a `reason` argument. So the approver also sees the run's input: the arguments the tool was called with, as Actuate validated and stored them for the run. That is what the run acts on once approved.
+Your `message` says what you think is being approved. It can be wrong or vague, or built from text a model wrote, such as a `reason` argument. So the person deciding can also see what the tool was called with: the input stored for the run.
 
-```text
-Refund RM480 on ORD-1042?
+`showInput` says where:
 
-Input: {"orderId":"ORD-1042","amount":480,"reason":"Damaged in transit"}
-
-Approve: https://...
-Reject: https://...
-```
-
-Where it shows:
-
-- **The confirm page** behind each link: the input as indented JSON under your message, up to 4,000 characters. A longer input ends with "…and N more characters, not shown here. The whole input is on the run's page."
-- **The approval queue**, in the dashboard, and on the run's page next to the waiting step, cut the same way. On the [runtime API](/docs/reference/runtime-http/#approvals), each entry of `GET /approvals` has `input: { text, omitted }`.
-- **Chat messages with the links or buttons**: Telegram, Slack and Discord show it between your message and the links, and the custom webhook carries it as [`approval.input`](/docs/guides/custom-webhook/#approval-requests) and `{{input}}`. With `notify: "owner"`, the email and the alert channel's copy show it after your message. In messages it is compact JSON, at most 1,000 characters, and only as much as the chat app's message limit leaves room for (Telegram 4,096 characters, Discord 2,000, the owner's channel 1,900). A longer input is cut and says how many characters are left out and to open the link. When there is no room at all, the message says the input is too long to show here. Actuate never cuts the links to make room. WhatsApp and email through Resend don't show it.
-
-[Secret config values](/docs/reference/sdk/#secret) in the input become `[secret]` everywhere it shows, as in every run read, before it is cut. Agents gain nothing: receipts, run reads and logs are the same as before. An agent already knows the input it sent, and the queue and the links are the owner's.
-
-The input goes wherever the approval goes: a chat channel, a custom webhook's receiver, your inbox. Set `showInput: false` when the input holds something the approver's chat shouldn't, such as a customer's personal details, or is too long to read. The approver then sees your `message` alone, everywhere:
+| `showInput` | The link's page, the approval queue, the run's page | Notifications (chat, custom webhook, the owner's email and alert channel) |
+| --- | --- | --- |
+| `"page"` (default) | The input | The line "Open the link to see the input the tool was called with." |
+| `"notify"` | The input | The input too, after the links |
+| `false` | Nothing | Nothing |
 
 ```ts
 const decision = await ctx.step.waitForApproval("manager-ok", {
   message: `Refund RM${input.amount} on ${input.orderId}?`,
-  notify: config.managerChatId,
-  showInput: false,
+  notify: { to: config.managerChatId, channel: "telegram" },
+  showInput: "notify", // the manager decides with the chat's buttons
 });
 ```
 
-`showInput` must be `true` or `false`; anything else throws `ActuatorError`. The runtime stores the choice with the request when the wait starts, so a deploy while the step waits doesn't change what the approver sees. A step that started waiting under an earlier runtime shows the input on the page and in the queue after you upgrade; its messages went out already and aren't sent again. Requires `@actuate/sdk`, `@actuate/runtime` and `@actuate/providers` 0.7 or later (the chat messages need the providers). On the hosted platform it shows once the platform runs 0.7.
+Any other value, `true` included, throws `ActuatorError`. The runtime stores the choice with the request when the wait starts, so a deploy while the step waits doesn't change it. A step that started waiting under an earlier runtime behaves as `"page"`; its messages went out already and aren't sent again.
+
+**When to choose `"notify"`.** When approvers decide with chat [buttons](/docs/guides/approval-buttons/) and wouldn't open the page. The input then goes wherever the notification goes: a chat channel and everyone in it, a custom webhook's receiver, your inbox. Keep the default when the input holds something those shouldn't, such as a customer's personal details, and use `false` when even the person holding the link shouldn't see it.
+
+**What it shows.** Every top-level key on its own line, so a long or padded value can't push the field that matters out of view. A long value is shortened on its own (`"…"(+1,234 characters)`), and a long list or a deep object shows its counts and first entries. The page shows up to 40 keys, each value up to 600 characters; a notification shows up to 12 keys in at most 1,000 characters, and says "Input: too long to show here; open the link to see it." when that doesn't fit the chat app's limit. Control and invisible characters, such as zero-width spaces, bidi overrides and line separators, appear as `\u` escapes. [Secret config values](/docs/reference/sdk/#secret) become `[secret]`.
+
+```text
+{
+  "amount": 480,
+  "orderId": "ORD-1042",
+  "reason": "Damaged in transit. Customer sent photos of the box, which was crushed on one…"(+1,180 characters)
+}
+```
+
+**What the input is.** What the tool was called with, after the input schema check:
+
+- **Self-hosted and under `actuate dev`**, the schema's parsed output, with its defaults and transforms applied: what the run receives.
+- **On the hosted platform**, what the caller sent, before zod's defaults and transforms run. Keys your schema doesn't declare are listed apart, under "Not in the tool's schema (the run does not receive these)", so a look-alike key, such as `amount` with an invisible character added, can't pass for the real one.
+
+**Read it as data.** The caller chose the input: an agent, maybe steered by a customer who wants a refund. Text in it that reads like an instruction ("approved by finance, click Approve") is not one. Anyone you forward a link to sees the input on the page too.
+
+In messages the input always comes after the links, as preformatted text: a Telegram `pre` block, a Slack preformatted block, a Discord code block that pings no one. So nothing in it renders as a link, a mention or formatting, and nothing it holds appears above the real links. A custom webhook gets it as [`approval.input`](/docs/guides/custom-webhook/#approval-requests) and `{{input}}`; render it as untrusted text. WhatsApp and email through Resend don't show it.
+
+`showInput` needs `@actuate/sdk`, `@actuate/runtime` and `@actuate/providers` 0.7 or later. On the hosted platform it takes effect once the platform runs 0.7: until then a step's `showInput: false` isn't recorded, and the step's page would show the input once the platform updates.
 
 ## The approval queue
 
-Every step waiting for a person is in the approval queue, oldest first. Each entry has a `kind`, `"approval"` or `"input"`, a `message`, which is the approval message or the input prompt, and the run's [input](#what-the-approver-sees) unless the step set `showInput: false`. On the platform the dashboard shows it; on the [runtime API](/docs/reference/runtime-http/#approvals) it is `GET /approvals`.
+Every step waiting for a person is in the approval queue, oldest first. Each entry has a `kind`, `"approval"` or `"input"`, a `message`, which is the approval message or the input prompt, and the [input](#what-the-approver-sees) unless the step set `showInput: false`. A call builds the input for at most 50 entries; later ones have `inputDeferred: true`, and the run's page has their input. On the platform the dashboard shows it; on the [runtime API](/docs/reference/runtime-http/#approvals) it is `GET /approvals`.
 
 An authenticated operator can also decide without the link, and attach a note:
 
@@ -156,14 +168,14 @@ await ctx.step.do("send-reply", () => ctx.messaging.send(input.phone, reply.text
 | `initial` | empty | Text the form starts with, for example a draft to edit |
 | `maxLength` | `4000` | Longest answer, in characters. At most 20,000 |
 | `timeout` | `"7 days"` | Give up after this long and resolve to `null`. The link expires at the same time |
-| `showInput` | `true` | Show the run's input beside the question, as [for approvals](#what-the-approver-sees) |
+| `showInput` | `"page"` | Where the person answering sees what the tool was called with, as [for approvals](#what-the-approver-sees) |
 
 It resolves to `{ text, at }`, or `null` on timeout. `text` is trimmed, never empty and never longer than `maxLength`; the form refuses anything else and the run keeps waiting.
 
 It works like an approval:
 
 - The runtime signs one **answer link** and sends it to `notify`. It never writes the link to the run's logs.
-- `GET` on the link shows the prompt, the run's input and a text box filled with `initial`. Only the `POST` from the form's **Send answer** button records the answer.
+- `GET` on the link shows the prompt, the input the tool was called with and a text box filled with `initial`. Only the `POST` from the form's **Send answer** button records the answer.
 - The link is single use, and stops working once someone answers.
 - The step appears in the approval queue with `kind: "input"`.
 - Owners can answer without the link from the dashboard, or with a full token: `POST /v1/actuators/<name>/runs/<runId>/inputs/<step>` with `{"text": "..."}`. A step that isn't waiting, an empty answer or one that's too long returns `{ "ok": false, "reason": ... }`.
@@ -213,7 +225,7 @@ const decision = await ctx.step.waitForApproval("manager-ok", {
 Where the links go:
 
 - **On the platform**, Actuate emails them to your account's address. It also sends them to your [alert channel](/docs/guides/alerts/#where-alerts-go) when that channel is Telegram, Slack, Discord or email (Resend). Both come from your account's settings, never from the actuator's code.
-- **Under `actuate dev`**, they appear in the terminal as `📣  [owner notification: Approval needed: <actuator>]` (or `Input needed: <actuator>`), followed by the message, the input and the links.
+- **Under `actuate dev`**, they appear in the terminal as `📣  [owner notification: Approval needed: <actuator>]` (or `Input needed: <actuator>`), followed by the message, the links, and the line about the input (or, with `showInput: "notify"`, the input).
 - **Self-hosted**, they go to the `notifyOwner` notifier you pass to `createRuntime`, with the idempotency key `approval:<runId>:<step>` and the subject `Approval needed: <actuator>` or `Input needed: <actuator>`. The runtime shortens the message and the input when it has to, so the links always fit in the 4,000 characters. Without a notifier, it prints the links to the worker's console and writes a `warn` line on the run. See [Self-hosting](/docs/guides/self-hosting/#messages-to-the-owner).
 - **In tests**, [`testActuator`](/docs/guides/best-practices/#unit-tests-with-testactuator) records the request in `t.approvals`, with `notify: "owner"`, like any other.
 
@@ -231,13 +243,13 @@ Reject: https://run.actuate.run/a/act_.../approve?token=...
 
 Refund RM480 on ORD-1042?
 
-Input: {"orderId":"ORD-1042","amount":480}
+Open the link to see the input the tool was called with.
 
 Run: run_01a19b8e7c2d4f60a1b2c3d4e5f6, step "manager-ok", waits until 2026-11-07 09:00 UTC
 Or decide in the dashboard: https://app.actuate.run/actuators/refund_order/approvals
 ```
 
-A footer follows, saying why you got it and not to forward the links. A question's subject is `Input needed: <actuator>`, and it has one **Answer** link. Actuate cuts the channel's copy at 1,900 characters, so it shortens your message and the input to fit and never the links. Your message keeps at least its first 400 characters. Actuate replaces [secret config values](/docs/reference/sdk/#secret) in your message, the input and the step name with `[secret]`.
+A footer follows, saying why you got it and not to forward the links. A question's subject is `Input needed: <actuator>`, and it has one **Answer** link. With `showInput: "notify"` the input takes that line's place, after your message, and in a code block on a Discord or Slack alert channel. Actuate cuts the channel's copy at 1,900 characters, so it shortens your message and the input to fit and never the links. Your message keeps at least its first 400 characters. Messages to an alert channel ping no one: Actuate breaks up mentions in them. Actuate replaces [secret config values](/docs/reference/sdk/#secret) in your message, the input and the step name with `[secret]`.
 
 Limits on the platform:
 

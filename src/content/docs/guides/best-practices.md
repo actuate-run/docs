@@ -443,11 +443,11 @@ What the test actuator gives you:
 | `t.event(key, payload)` | Post an event, as `POST /events/:key` does |
 | `t.pay(referenceId, payment)` | Pay a bill, by posting `payment.<referenceId>` with a `PaymentEvent` filled in from the bill |
 | `t.run(runId)`, `t.steps(runId)`, `t.logs(runId)` | The run record, its journal and its log lines. The record's `output` (here and from `t.start`) is typed as your `run` returns it; `t.run<T>(runId)` picks another type |
-| `t.pending()` | Steps waiting for a person, oldest first, each with the `input` the approver is shown (`{ text, omitted }`, from 0.7) |
+| `t.pending()` | Steps waiting for a person, oldest first, each with the `input` the approver is shown (`{ text, notInSchema?, shortened }`, from 0.7) |
 | `t.rows(table)` | Every row of one of your tables |
 | `t.query(sql, params)` | SQL straight against the database, not metered, for assertions |
 | `t.usage(runId)` | The run's passes, statements, and rows read and written. Without a run ID, the totals of every run. See [measuring rows](#measuring-rows) |
-| `t.messages`, `t.bills`, `t.refunds`, `t.prompts`, `t.requests`, `t.approvals` | What the fakes recorded: messages sent, bills created, refunds, LLM requests, HTTP requests, and approval and input requests with their links (each `message` a string, `""` when the step gave none, and from 0.7 the run's `input` unless the step set `showInput: false`) |
+| `t.messages`, `t.bills`, `t.refunds`, `t.prompts`, `t.requests`, `t.approvals` | What the fakes recorded: messages sent, bills created, refunds, LLM requests, HTTP requests, and approval and input requests with their links (each `message` a string, `""` when the step gave none, and from 0.7 its `showInput`, plus the `input` a notification carries when that is `"notify"`) |
 | `t.ownerNotifications` | Messages sent with [`ctx.notifyOwner`](/docs/concepts/actuators/#message-the-owner), each an [`OwnerNotification`](/docs/reference/sdk/#ownernotification) with `text`, `subject`, `runId`, `actuator` and `idempotencyKey`. Each is reported sent |
 | `t.close()` | Closes the database, and gives `Date` back once the last open test actuator closes |
 
