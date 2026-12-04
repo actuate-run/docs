@@ -111,7 +111,7 @@ The hosted server speaks both the stateless 2026-07-28 protocol and the older, s
 | `2026-07-28` | Stateless. There is no `initialize` and no `Mcp-Session-Id`. Every request carries its protocol version and client capabilities in `_meta`, and the matching `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers. `server/discover` describes the server |
 | `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05` | `initialize` picks the version. A client that asks for a version not in this list gets `2025-11-25`. The server returns an `Mcp-Session-Id`, which it uses only to [deduplicate retried calls](#idempotent-receipts) |
 
-The server implements `tools/list`, `tools/call` and, for session-based clients, `initialize` and `ping`. It answers every request with a JSON response and never opens a server-to-client stream, so `GET` and `DELETE` on an MCP endpoint return `405` with `Allow: POST`. The server still serves the legacy HTTP+SSE transport (protocol 2024-11-05) at `/sse` and `/a/<id>/sse` for old clients, with an API token only.
+The server implements `tools/list`, `tools/call` and, for session-based clients, `initialize` and `ping`. For 2026-07-28 clients it also implements `server/discover` and the [Tasks extension](#tasks) (`tasks/get`, `tasks/update`, `tasks/cancel`). It answers every request with a JSON response and never opens a server-to-client stream, so `GET` and `DELETE` on an MCP endpoint return `405` with `Allow: POST`. The server still serves the legacy HTTP+SSE transport (protocol 2024-11-05) at `/sse` and `/a/<id>/sse` for old clients, with an API token only.
 
 Errors follow the protocol:
 
@@ -121,6 +121,10 @@ Errors follow the protocol:
 | 2026-07-28 request naming a version the server doesn't support | `400`, error `-32022`, with `data.supported` listing the versions above |
 | 2026-07-28 request without `_meta["io.modelcontextprotocol/protocolVersion"]` or `_meta["io.modelcontextprotocol/clientCapabilities"]` | `400`, error `-32602` |
 | Session-based request with an `MCP-Protocol-Version` header the server doesn't support | `400`, error `-32600`, with `data.supported` |
+| 2026-07-28 `tasks/get`, `tasks/update` or `tasks/cancel` without `Mcp-Name` set to `params.taskId` | `400`, error `-32020` |
+| 2026-07-28 `tasks/get`, `tasks/update` or `tasks/cancel` from a client that didn't list `io.modelcontextprotocol/tasks` in its capabilities | `400`, error `-32021`, with `data.requiredCapabilities` naming the extension |
+| A task that doesn't exist, or that this token may not read | Error `-32602` ("Task not found"), with status `200` |
+| Too many task requests from one token | `429` with `Retry-After`, error `-32603`, with a `RATE_LIMITED` object in `data` |
 | Unknown method | Error `-32601` (`404` for 2026-07-28 requests) |
 | Unknown tool | Error `-32602`, with status `200` |
 | A request body that isn't JSON | `400`, JSON-RPC error `-32700` (parse error), giving the line and column |
@@ -129,6 +133,17 @@ Errors follow the protocol:
 Errors in a tool call itself, such as invalid arguments, a refused run or a failed run, are not protocol errors. The result has `isError: true`, a message for the model, and a JSON line with a `code` and whether to retry, which is also in `_meta["run.actuate/error"]`. See [tool errors](/docs/guides/connect-your-agent/#tool-errors).
 
 A request without credentials, or with a token that is expired, revoked or for another endpoint, gets `401` with a `WWW-Authenticate` header that points MCP clients at the sign-in server. See [Platform API](/docs/reference/platform-api/#mcp-authorization).
+
+## Tasks
+
+A run can wait for hours or days, and a tool call answers after the run's first pass. Session-based clients, and 2026-07-28 clients without tasks, get a [receipt](/docs/guides/connect-your-agent/#the-receipt) and check on the run with `actuate_get_run`. A 2026-07-28 client that supports the [MCP Tasks extension](https://modelcontextprotocol.io/extensions/tasks/overview) (`io.modelcontextprotocol/tasks`) gets a task for a run that is still running or waiting, and follows it with `tasks/get` until it ends with the result the call would have returned.
+
+- A task is the run. It has no storage of its own, and lives as long as your plan keeps the run.
+- Only the token that started the run can read or cancel its task. A full token can read any run of the endpoint's actuators. Everything else is "Task not found".
+- The server never pushes task updates, since it never opens a stream: clients poll, at the `pollIntervalMs` each answer suggests.
+- The extension isn't defined for session-based versions. Their older experimental tasks need a `tasks/result` that holds the request open until the run ends, which a server answering with JSON only can't do for a run that waits days, so session-based clients never see a task.
+
+See [tasks](/docs/guides/connect-your-agent/#tasks) for the statuses, limits and errors.
 
 ## Tool list changes
 

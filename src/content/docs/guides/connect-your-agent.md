@@ -166,6 +166,8 @@ A tool call answers after the run's first pass. Your code runs from the top unti
   ```
 
   `actuator` is needed only when the endpoint has more than one actuator, as the account-wide `/mcp` usually does.
+
+  A client that supports the MCP Tasks extension gets a [task](#tasks) instead of the receipt, and follows the run through the protocol.
 - If the run failed, the arguments were invalid, or your plan's limits or the agent's own [limits](/docs/concepts/agents/#limits) refused the call, the result is a [tool error](#tool-errors), with `isError: true`, a message the model can read and correct, and a code your agent can act on.
 
 ### The receipt
@@ -200,6 +202,57 @@ A run that is waiting before it reached any step, for example because the actuat
 Secret config values never appear in a receipt or any other tool result, because Actuate replaces them with `[secret]` (see [keys and tokens](/docs/concepts/capabilities/#redaction)).
 
 `actuate_get_run` answers the same way as the original call: the output once the run is `COMPLETED`; a tool error once it is `FAILED` (`RUN_FAILED`, naming the step that failed) or `CANCELLED` (`RUN_CANCELLED`); otherwise the same receipt, worded "is still waiting".
+
+### Tasks
+
+Clients on the stateless 2026-07-28 protocol that support the [MCP Tasks extension](https://modelcontextprotocol.io/extensions/tasks/overview) get a task handle instead of a receipt. A client asks for tasks by listing `io.modelcontextprotocol/tasks` in the `extensions` of the client capabilities it sends with each request, and `server/discover` lists the same extension. A call from a client that doesn't list it, and every call from a session-based client (protocol 2025-11-25 and earlier), gets the receipt above, exactly as before.
+
+A run that finishes in its first pass, and a call Actuate refuses, still answer directly, with the output or a tool error. A run that is still running or waiting answers with `resultType: "task"`:
+
+```json
+{
+  "resultType": "task",
+  "taskId": "act_8Kq2mXv1Lw9pR3sT.run_01a19b8e...",
+  "status": "working",
+  "statusMessage": "Run run_01a19b8e... is waiting for a person to approve step \"manager-ok\". The approver decides in the Actuate dashboard or through the link the actuator sent; an agent cannot approve it. Its page in the owner's dashboard (sign-in needed): https://app.actuate.run/actuators/refund_order/runs/run_01a19b8e...",
+  "createdAt": "2026-12-05T09:12:03.000Z",
+  "lastUpdatedAt": "2026-12-05T09:12:04.000Z",
+  "ttlMs": 2592000000,
+  "pollIntervalMs": 60000,
+  "_meta": {
+    "run.actuate/run": { "runId": "run_01a19b8e...", "actuator": "refund_order", "status": "WAITING", "wakeAt": null, "waitingFor": "approval", "step": "manager-ok", "dashboardUrl": "https://app.actuate.run/actuators/refund_order/runs/run_01a19b8e..." }
+  }
+}
+```
+
+The client then calls `tasks/get` with the `taskId` until the task ends. A task is the run: it has no state of its own, and the task ID names the actuator and the run.
+
+| Run | Task `status` | What `tasks/get` adds |
+| --- | --- | --- |
+| `RUNNING` | `working` | `statusMessage` |
+| `WAITING` | `working` | `statusMessage` saying what the run waits for, as in the [receipt](#the-receipt), with the run's dashboard page |
+| `COMPLETED` | `completed` | `result`: what the call would have returned, with `structuredContent` when the actuator declares an `output` schema |
+| `FAILED` | `completed` | `result`: the [tool error](#tool-errors) the call would have returned, with `isError: true` and `RUN_FAILED` (and `tool` for an actuator's `ToolError`) |
+| `CANCELLED` | `cancelled` | `statusMessage` saying who cancelled it |
+
+- **Waiting for a person stays `working`.** The extension's `input_required` asks the client to send input through `tasks/update`, and an agent cannot approve or answer for a person. The person decides in the dashboard or through the actuator's links, and the task moves on.
+- **A failed run is `completed`.** The extension keeps `failed` for protocol errors. A run's failure is a tool result, so your agent reads `isError` and the error object in `result`, as it would for a direct call.
+- **`_meta["run.actuate/run"]`** carries the receipt's fields, so the `runId` still works with `actuate_get_run`, `actuate_list_runs` and the dashboard.
+- **How long a task lives.** `ttlMs` comes from your plan's run history ("Settled runs kept for"): a run is deleted once it has been finished for that long, and its task is then not found. While the run works or waits, `ttlMs` reaches that long past now and grows on every poll.
+- **How often to poll.** Follow `pollIntervalMs`: 5 seconds while a pass runs, about the wake time for a sleep or a retry (5 seconds to 5 minutes), and a minute while the run waits for a person or an event. A token may make 120 task requests a minute (a full token, 300). Beyond that, the answer is HTTP `429` with `Retry-After` and JSON-RPC error `-32603`, whose `data` is a `RATE_LIMITED` [error object](#tool-errors). Each poll reads a few rows against your plan's monthly rows-read budget.
+- **Nothing is pushed.** The server never opens a stream, so it sends no `notifications/tasks`. Poll `tasks/get`.
+
+The other methods:
+
+- `tasks/cancel` cancels the run, under the same rules as [`actuate_cancel_run`](#cancel-a-run): an agent token needs your permission and cancels only the runs it started. The answer is an empty acknowledgement, also for a run that has already finished, which stays as it is. A token without the permission gets error `-32602` saying so.
+- `tasks/update` is acknowledged and changes nothing, because a task never asks the client for input.
+- `tasks/result` and `tasks/list` belong to an older draft of tasks and aren't part of the extension; they answer `-32601`.
+
+**Who can read a task.** Only the token that started the run, or a client that signed in and started it, can read or cancel its task. A full token can read any run of the endpoint's actuators. For anyone else, a task of another agent, another actuator or another account, a task whose run was deleted, and an ID that never existed all get the same error, `-32602` "Task not found". This is stricter than `actuate_get_run`, which reads a run for any token that has its ID. A call that an [idempotency key](#retries-never-act-twice) answers with another agent's run gets the receipt, not a task, because that agent couldn't read the task.
+
+Requests for a task carry the `taskId` in the `Mcp-Name` header, as the extension requires. Clients without the extension that call `tasks/get` get `400` with error `-32021` naming the extension.
+
+We have tested tasks with the official TypeScript client, `@modelcontextprotocol/client` 2.4.0 with `@modelcontextprotocol/ext-tasks` 0.2.3. We haven't confirmed that any chat or IDE app uses tasks yet; those that don't get the receipt.
 
 ### Tool errors
 

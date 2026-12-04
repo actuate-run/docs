@@ -116,6 +116,10 @@ Committed secrets.
 
 These notes cover the hosted platform itself: the gateway, the MCP server, the dashboard and the plans. actuate.run hasn't launched yet, so none of these changes is live there. The sections follow when the changes were merged into the platform. The platform runs the package version it was last updated to, so a new SDK feature works there only once the platform updates to that version.
 
+### Not merged yet
+
+- 2026-07-28 MCP clients that support the [Tasks extension](/docs/guides/connect-your-agent/#tasks) (`io.modelcontextprotocol/tasks`) get a task instead of a receipt when a call's run is still running or waiting, and fetch its status and final result with `tasks/get` (and cancel it with `tasks/cancel`, where the token may cancel). Only the token that started the run can read its task, and a task lives as long as the plan keeps the run. Clients without the extension, and session-based clients, get the receipt and `actuate_get_run` as before.
+
 ### Merged 4 December 2026
 
 - A call that an idempotency key answers with an existing run no longer counts against runs per month or an agent's [per-token limits](/docs/concepts/agents/#limits). It still counts against the run rate and shows as a call in analytics. See [send idempotency keys](/docs/guides/best-practices/#send-idempotency-keys).
