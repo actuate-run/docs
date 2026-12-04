@@ -132,7 +132,7 @@ run_01a1a2e8442f42a93c45c688b5b1  COMPLETED  api  2026-11-03T19:34:53.231Z
   output {"greetedAt":"2026-11-03T19:34:53.237Z"}
 ```
 
-Waking up cost a second pass and four more rows written. Rows and passes are what the [plan limits](/docs/reference/limits/#plans) count.
+Waking up cost a second pass and four more rows written. Rows and passes are what the [plan limits](/docs/reference/limits/#plans) count. For scale: the Sandbox's 250,000 rows written a month come to 250 for each of its 1,000 runs, and a run like this one uses well under 20. See [what a typical run costs](/docs/reference/limits/#what-a-typical-run-costs).
 
 The row the run wrote is in its own database:
 

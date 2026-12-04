@@ -69,7 +69,20 @@ The isolate's environment contains only your declared capability clients. There 
 - A run finishes on the version it started on (see [version pinning](/docs/guides/retry-and-rollback/#runs-stay-on-their-version)). Each day an earlier version has runs waking next to the current one counts once against the monthly allowance above (a rollback to the same code doesn't count). After that, those runs fail with a message saying so, and a retry moves them to the current version. Runs on the current version are never affected.
 - Agency also adds client portals, the approval queue, a white-label domain (portals, webhook URLs, provider callbacks and approval links on your own domain), and Excel and SQLite exports. It arrives with Stage 2.
 
-Billing is through Stripe. Paid plans are billed on the 1st of each month (UTC), the day monthly limits reset; your first charge covers the rest of the month you upgrade in, pro rata. See [actuate.run](https://actuate.run) for prices.
+### What a typical run costs
+
+Most runs use a small part of each budget. Measured on the hosted platform, with the runtime's own bookkeeping (the journal) included:
+
+| A run that | Passes | Rows written | Rows read |
+| --- | --- | --- | --- |
+| Does one step and returns | 1 | about 4 | about 9 |
+| Does ten steps and returns | 1 | about 13 | about 9 |
+| Sleeps once, then continues | 2 | about 9 | about 44 |
+| Waits for an event or an approval | 2 | about 10 | about 25 |
+
+Your own `ctx.db` statements add to these: an `INSERT` of one row into a table with one index writes two rows. So the Sandbox's 250,000 rows written a month are 250 for each of its 1,000 runs, where a typical run needs 4 to 15. The budgets that run out first in practice are runs, and passes for runs that wake often (see [write efficient actuators](/docs/guides/best-practices/)).
+
+Billing is through Stripe, by card, in USD or MYR. Paid plans are billed on the 1st of each month (UTC), the day monthly limits reset; your first charge covers the rest of the month you upgrade in, pro rata. See [actuate.run](https://actuate.run) for prices.
 
 ## Guards on the hosted platform
 
