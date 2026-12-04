@@ -119,6 +119,7 @@ These notes cover the hosted platform itself: the gateway, the MCP server, the d
 ### Not merged yet
 
 - 2026-07-28 MCP clients that support the [Tasks extension](/docs/guides/connect-your-agent/#tasks) (`io.modelcontextprotocol/tasks`) get a task instead of a receipt when a call's run is still running or waiting, and fetch its status and final result with `tasks/get` (and cancel it with `tasks/cancel`, where the token may cancel). Only the token that started the run can read its task, and a task lives as long as the plan keeps the run. Clients without the extension, and session-based clients, get the receipt and `actuate_get_run` as before.
+- The free Sandbox plan can send messages through a Telegram bot or a [custom webhook](/docs/guides/custom-webhook/), up to 50 a day per account (approval and input links sent to a recipient count), so templates that only declare `messaging` deploy on it. WhatsApp, Slack, Discord and email, payments and LLMs still need Maker, and Sandbox alerts stay email-only. See [Limits](/docs/reference/limits/#plans).
 
 ### Merged 4 December 2026
 
