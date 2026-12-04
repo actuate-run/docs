@@ -107,8 +107,9 @@ On the hosted platform, run records also have `version` and, for runs an API tok
 
 `GET /approve?token=<token>` returns the HTML form for the link. It changes nothing.
 
-- An **approval** link shows the decision ("Approve “manager-ok”"), the step's `message`, an optional note box and one button.
-- An **input** link (from [`waitForInput`](/docs/concepts/approvals/#asking-for-input)) shows the prompt and a text box pre-filled with `initial`, limited to `maxLength`.
+- An **approval** link shows the decision ("Approve “manager-ok”"), the step's `message`, the run's input, an optional note box and one button.
+- An **input** link (from [`waitForInput`](/docs/concepts/approvals/#asking-for-input)) shows the prompt, the run's input and a text box pre-filled with `initial`, limited to `maxLength`.
+- The input is indented JSON with secret config values as `[secret]`, cut at 4,000 characters with a line saying how many more there are. A step with `showInput: false` shows none. See [what the approver sees](/docs/concepts/approvals/#what-the-approver-sees).
 - An invalid, expired or already used link shows "Link expired".
 
 The runtime sends both with `Cache-Control: no-store`, `X-Frame-Options: DENY` and a Content-Security-Policy that forbids framing, so the token in the link isn't cached and the page can't be embedded in another site.
@@ -203,10 +204,10 @@ It returns `404` if the run does not exist.
 
 ## Approvals
 
-`GET /approvals` lists steps waiting for a person, oldest first. `kind` is `"approval"` or `"input"`, and `message` is the approval message or the input prompt:
+`GET /approvals` lists steps waiting for a person, oldest first. `kind` is `"approval"` or `"input"`, and `message` is the approval message or the input prompt. `input` is the run's input as the approver sees it: `text`, indented JSON with secret config values as `[secret]`, at most 4,000 characters, and `omitted`, the number of characters cut (0 when it is whole). It is absent for a step with `showInput: false`, and from runtimes before 0.7:
 
 ```json
-[{ "runId": "run_...", "step": "manager-ok", "kind": "approval", "message": "Refund RM80 to Aina?", "expiresAt": 1793664000000, "since": 1793577600000 }]
+[{ "runId": "run_...", "step": "manager-ok", "kind": "approval", "message": "Refund RM80 to Aina?", "input": { "text": "{\n  \"amount\": 80\n}", "omitted": 0 }, "expiresAt": 1793664000000, "since": 1793577600000 }]
 ```
 
 `GET /runs/:runId/approvals/:step/links` returns the signed links for a step that is waiting for a person, for an owner who has no messaging channel. For an approval:
