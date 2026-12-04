@@ -36,7 +36,7 @@ Telegram is the default messaging channel because you can have a working bot wit
 
 The adapters are open source in [`@actuate/providers`](https://github.com/actuate-run/actuate/tree/main/packages/providers), so the same clients run in `actuate dev` and on a self-hosted runtime with your keys from environment variables (see [`actuate providers`](/docs/reference/cli/#actuate-providers)). On the hosted platform you enter credentials in the dashboard, and Actuate encrypts them at rest.
 
-The free Sandbox plan has no messaging, payment or LLM providers; see [Limits](/docs/reference/limits/#plans).
+On the free Sandbox plan, `messaging` works through a Telegram bot or a [custom webhook](/docs/guides/custom-webhook/), up to 50 messages a day. WhatsApp, Slack, Discord and email (Resend), and every `payment` and `llm` provider, need the Maker plan. See [Limits](/docs/reference/limits/#plans).
 
 ## Rules
 

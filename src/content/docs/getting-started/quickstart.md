@@ -186,7 +186,7 @@ New tokens are **Agent** tokens by default, which can only start and read runs; 
 
 Before it uploads anything, `deploy` runs [`actuate check`](/docs/reference/cli/#actuate-check) and the platform's [deploy checks](/docs/reference/cli/#the-deploy-checks) for your plan, and stops on errors, because a refused deploy would still count against your monthly deploy budget. Then it bundles `actuator.ts`, sends `actuate.config.json` as the configuration, and prints the actuator's webhook, MCP, OpenAPI and dashboard URLs. To see what a deploy would send, and run the checks without deploying, use `npx actuate deploy --dry-run`. If something doesn't work, `npx actuate doctor` checks Node, the project, providers and your login.
 
-The free Sandbox plan deploys this `hello` actuator as it is. Actuators that declare `messaging`, `payment` or `llm` need the Maker plan; on Sandbox, the deploy checks stop them with `The Sandbox plan cannot use messaging. Upgrade to Maker to use providers.`
+The free Sandbox plan deploys this `hello` actuator as it is. It also deploys actuators that declare `messaging`, sent through a Telegram bot or a custom webhook, up to 50 messages a day. Actuators that declare `payment` or `llm` need the Maker plan; on Sandbox, the deploy checks stop them with `The Sandbox plan cannot use payment. Upgrade to Maker to use providers.`
 
 Start a run on the deployed actuator:
 

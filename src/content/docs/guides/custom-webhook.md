@@ -13,7 +13,7 @@ The custom webhook is a messaging channel like Telegram or Slack, but the other 
 
 ## Send your first message
 
-On the hosted platform, messaging channels need the Maker or Agency plan. The Sandbox plan has none.
+The custom webhook works on every hosted plan. On the Sandbox, it and Telegram are the two messaging providers, and all messages together are capped at 50 a day (see [Limits](/docs/reference/limits/#plans)).
 
 1. Get a URL that accepts a `POST` with a JSON body. For example, use a Zapier **Catch Hook**, an n8n **Webhook** node, or a route on your own server.
 2. In the dashboard, open **Settings**, then **Providers**. In the **messaging** group, open **Custom webhook**, paste the address into **URL**, and click **Connect Custom webhook**. Leave the other fields as they are.
