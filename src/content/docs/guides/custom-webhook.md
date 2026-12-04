@@ -418,7 +418,7 @@ Set the reply's `from` to the `to` you received. The reply then becomes the even
 ## Security
 
 - **The URL is a secret.** Actuate stores it encrypted, masks it in the dashboard, and never puts it in errors or logs. Anyone with a Google Chat, Mattermost or Zapier hook URL can post to it.
-- **HTTPS only.** `http://` works only for `localhost`, `127.0.0.1` and `[::1]`. The URL must use a hostname, not an IP address, and can't contain a username or password.
+- **HTTPS only.** `http://` works only for `localhost`, `127.0.0.1` and `[::1]`, under `actuate dev` and when self-hosting. The URL must use a hostname, not an IP address, and can't contain a username or password. On the hosted platform the URL must be `https://` to a public host name: it refuses `localhost`, IP addresses and local names such as `.local` and `.internal`, when you save the provider and on every send.
 - **No redirects.** Actuate never follows one, because it could carry the signed message somewhere else. A `3xx` answer fails the send with "redirects are not followed; use the final URL", so give the URL the redirect points to.
 - **No loops.** The URL can't point at the actuator itself. Actuate refuses a URL with the same host and port as the actuator's reply URL. On the platform, Actuate also refuses any URL on `actuate.run` or the platform's own hosts, when you save the provider and again when it sends. The platform checks every provider URL you choose this way, and for providers that follow redirects, it also checks every redirect.
 - **Check the signature** on your server, and reject anything unsigned, so a leaked URL alone can't feed you fake messages.
