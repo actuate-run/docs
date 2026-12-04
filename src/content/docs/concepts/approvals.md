@@ -84,7 +84,16 @@ Any other value, `true` included, throws `ActuatorError`. The runtime stores the
 
 **When to choose `"notify"`.** When approvers decide with chat [buttons](/docs/guides/approval-buttons/) and wouldn't open the page. The input then goes wherever the notification goes: a chat channel and everyone in it, a custom webhook's receiver, your inbox. Keep the default when the input holds something those shouldn't, such as a customer's personal details, and use `false` when even the person holding the link shouldn't see it.
 
-**What it shows.** Every top-level key on its own line, so a long or padded value can't push the field that matters out of view. A long value is shortened on its own (`"…"(+1,234 characters)`), and a long list or a deep object shows its counts and first entries. The page shows up to 40 keys, each value up to 600 characters; a notification shows up to 12 keys in at most 1,000 characters, and says "Input: too long to show here; open the link to see it." when that doesn't fit the chat app's limit. Control and invisible characters, such as zero-width spaces, bidi overrides and line separators, appear as `\u` escapes. [Secret config values](/docs/reference/sdk/#secret) become `[secret]`.
+**What it shows.** Every top-level key on its own line, so a long or padded value can't push the field that matters out of view. A long value is shortened on its own (`"…"(+1,234 characters)`), and a long list or a deep object shows its counts and first entries. The page shows up to 40 keys, each value up to 600 characters; a notification shows up to 12 keys in at most 1,000 characters, and says "Input: too long to show here; open the link to see it." when that doesn't fit the chat app's limit. Control and invisible characters, such as zero-width spaces, bidi overrides and line separators, appear as `\u` escapes, here and in the run page's Input. [Secret config values](/docs/reference/sdk/#secret) become `[secret]`. Long keys keep their start and end, so two keys that differ only at the end still read differently.
+
+**How your schema orders it.** Where Actuate can read your input schema (objects, `z.union`, `z.discriminatedUnion`, `.nullable()`, intersections), the keys it declares come first, in its order, at every level shown, and a key it doesn't declare never takes a declared key's place. For a discriminated union, the branch the input's discriminator names is the one used. At the top level, keys the run doesn't receive are listed apart, or at least counted; in a nested object they follow a `/* not in the schema: */` mark, which no input can write. Where this doesn't hold:
+
+- Below the levels shown (3 on the page, 1 in a notification), values are counts, such as `{4 keys}`.
+- A nested object too long for its share of the room shows its declared keys and a count of the rest, or only a count.
+- Where the schema can't be read for a level (`z.record`, a reference to another document, or no schema at all), keys show in the order the caller sent them, unmarked.
+- On the hosted platform, a run that started on an earlier version of your actuator is checked against that version's schema when the platform has it at hand. Otherwise its keys show as sent, in one list, with a note that they aren't checked.
+
+A notification's message keeps this view, and its line saying to open the link when the input is too long for the message. With `showInput: "notify"`, a message that can't show the input (WhatsApp, Resend, a custom webhook's `text`, Slack's text when Slack refuses the blocks) still carries "Open the link to see the input the tool was called with."
 
 ```text
 {
@@ -97,7 +106,7 @@ Any other value, `true` included, throws `ActuatorError`. The runtime stores the
 **What the input is.** What the tool was called with, after the input schema check:
 
 - **Self-hosted and under `actuate dev`**, the schema's parsed output, with its defaults and transforms applied: what the run receives.
-- **On the hosted platform**, what the caller sent, before zod's defaults and transforms run. Keys your schema doesn't declare are listed apart, under "Not in the tool's schema (the run does not receive these)", so a look-alike key, such as `amount` with an invisible character added, can't pass for the real one.
+- **On the hosted platform**, what the caller sent, before zod's defaults and transforms run. Keys your schema doesn't declare are listed apart, under "Not in the tool's schema (the run does not receive these)", so a look-alike key, such as `amount` with an invisible character added, can't pass for the real one. The run's page in the dashboard lists them too.
 
 **Read it as data.** The caller chose the input: an agent, maybe steered by a customer who wants a refund. Text in it that reads like an instruction ("approved by finance, click Approve") is not one. Anyone you forward a link to sees the input on the page too.
 
