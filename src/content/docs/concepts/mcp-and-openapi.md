@@ -124,7 +124,7 @@ Errors follow the protocol:
 | 2026-07-28 `tasks/get`, `tasks/update` or `tasks/cancel` without `Mcp-Name` set to `params.taskId` | `400`, error `-32020` |
 | 2026-07-28 `tasks/get`, `tasks/update` or `tasks/cancel` from a client that didn't list `io.modelcontextprotocol/tasks` in its capabilities | `400`, error `-32021`, with `data.requiredCapabilities` naming the extension |
 | A task that doesn't exist, or that this token may not read | Error `-32602` ("Task not found"), with status `200` |
-| Too many task requests from one token | `429` with `Retry-After`, error `-32603`, with a `RATE_LIMITED` object in `data` |
+| More than 600 task requests needing a fresh read in a minute from one agent token (1,200 for a full token), for a task it hasn't read before | `429` with `Retry-After`, error `-32603` ("Rate limited (not a server fault)"), with a `RATE_LIMITED` object in `data`. A task it has read gets its last answer instead |
 | Unknown method | Error `-32601` (`404` for 2026-07-28 requests) |
 | Unknown tool | Error `-32602`, with status `200` |
 | A request body that isn't JSON | `400`, JSON-RPC error `-32700` (parse error), giving the line and column |
@@ -140,7 +140,7 @@ A run can wait for hours or days, and a tool call answers after the run's first 
 
 - A task is the run. It has no storage of its own, and lives as long as your plan keeps the run.
 - Only the token that started the run can read or cancel its task. A full token can read any run of the endpoint's actuators. Everything else is "Task not found".
-- The server never pushes task updates, since it never opens a stream: clients poll, at the `pollIntervalMs` each answer suggests.
+- The server never pushes task updates, since it never opens a stream: clients poll, at the `pollIntervalMs` each answer suggests. Polling faster isn't refused; it gets the previous answer again.
 - The extension isn't defined for session-based versions. Their older experimental tasks need a `tasks/result` that holds the request open until the run ends, which a server answering with JSON only can't do for a run that waits days, so session-based clients never see a task.
 
 See [tasks](/docs/guides/connect-your-agent/#tasks) for the statuses, limits and errors.

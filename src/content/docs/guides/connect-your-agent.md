@@ -239,12 +239,13 @@ The client then calls `tasks/get` with the `taskId` until the task ends. A task 
 - **A failed run is `completed`.** The extension keeps `failed` for protocol errors. A run's failure is a tool result, so your agent reads `isError` and the error object in `result`, as it would for a direct call.
 - **`_meta["run.actuate/run"]`** carries the receipt's fields, so the `runId` still works with `actuate_get_run`, `actuate_list_runs` and the dashboard.
 - **How long a task lives.** `ttlMs` comes from your plan's run history ("Settled runs kept for"): a run is deleted once it has been finished for that long, and its task is then not found. While the run works or waits, `ttlMs` reaches that long past now and grows on every poll.
-- **How often to poll.** Follow `pollIntervalMs`: 5 seconds while a pass runs, about the wake time for a sleep or a retry (5 seconds to 5 minutes), and a minute while the run waits for a person or an event. A token may make 120 task requests a minute (a full token, 300). Beyond that, the answer is HTTP `429` with `Retry-After` and JSON-RPC error `-32603`, whose `data` is a `RATE_LIMITED` [error object](#tool-errors). Each poll reads a few rows against your plan's monthly rows-read budget.
+- **How often to poll.** Follow `pollIntervalMs`: 5 seconds while a pass runs, about the wake time for a sleep or a retry (5 seconds to 5 minutes), and a minute while the run waits for a person or an event. A poll sooner than that may get the previous answer again, at no cost to you. Each poll that reads the run counts one row against your plan's monthly rows-read budget, plus the run's steps once after the run moves on (one row per step).
+- **A backstop, not a pace.** A token may make 600 task requests a minute that need a fresh read (a full token, 1,200), enough to follow 50 running tasks at once. Beyond that, a task the token has read before gets its last answer, and a task it hasn't gets HTTP `429` with `Retry-After` and JSON-RPC error `-32603`, with the message "Rate limited (not a server fault)" and a `RATE_LIMITED` [error object](#tool-errors) in `data`.
 - **Nothing is pushed.** The server never opens a stream, so it sends no `notifications/tasks`. Poll `tasks/get`.
 
 The other methods:
 
-- `tasks/cancel` cancels the run, under the same rules as [`actuate_cancel_run`](#cancel-a-run): an agent token needs your permission and cancels only the runs it started. The answer is an empty acknowledgement, also for a run that has already finished, which stays as it is. A token without the permission gets error `-32602` saying so.
+- `tasks/cancel` cancels the run, under the same rules as [`actuate_cancel_run`](#cancel-a-run): an agent token needs your permission and cancels only the runs it started. The answer is an empty acknowledgement, also for a run that has already finished, which stays as it is. For a token without the permission it is acknowledged too and the run keeps going: the extension only asks a server to acknowledge a cancel. Such a token's working tasks say so in `statusMessage`: "This connection may not cancel runs; the account owner can allow it in Settings → Agents."
 - `tasks/update` is acknowledged and changes nothing, because a task never asks the client for input.
 - `tasks/result` and `tasks/list` belong to an older draft of tasks and aren't part of the extension; they answer `-32601`.
 
@@ -252,7 +253,7 @@ The other methods:
 
 Requests for a task carry the `taskId` in the `Mcp-Name` header, as the extension requires. Clients without the extension that call `tasks/get` get `400` with error `-32021` naming the extension.
 
-We have tested tasks with the official TypeScript client, `@modelcontextprotocol/client` 2.4.0 with `@modelcontextprotocol/ext-tasks` 0.2.3. We haven't confirmed that any chat or IDE app uses tasks yet; those that don't get the receipt.
+What we have tested: the official Tasks package for TypeScript, `@modelcontextprotocol/ext-tasks` 0.2.3, driving a task to its result and cancelling one, over the official Streamable HTTP transport of `@modelcontextprotocol/client` 2.4.0. The package needs the application to pass tool calls and task requests to the transport itself (`rawDispatch`), because the 2.x `Client` doesn't read task results; the `Client` connects and negotiates. We haven't confirmed that any chat or IDE app uses tasks yet; those that don't get the receipt.
 
 ### Tool errors
 
