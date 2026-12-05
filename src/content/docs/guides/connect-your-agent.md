@@ -73,7 +73,7 @@ Only the account that owns the actuator can approve a per-actuator URL.
 
 A connection is an agent token that the client manages for you:
 
-- It can call the tools on the endpoint you approved, `actuate_get_run`, and `actuate_list_runs`, which shows it only the runs it started. It can cancel the runs it started only if you [allow it](#cancel-a-run). It cannot approve or reject steps, answer questions, post events, deploy, change configuration, or read your tables, tokens or settings.
+- It can call the tools on the endpoint you approved, and `actuate_get_run` and `actuate_list_runs`, which show it only the runs it started. It can cancel the runs it started only if you [allow it](#cancel-a-run). It cannot approve or reject steps, answer questions, post events, deploy, change configuration, or read your tables, tokens or settings.
 - It works only on the MCP endpoint it was approved for. A connection to `https://run.actuate.run/mcp` also works on each of your per-actuator `/a/<id>/mcp` URLs. A connection to one actuator's URL works only there. `/a/<id>/run`, the OpenAPI document, the legacy SSE endpoints and the API at `api.actuate.run` don't accept it.
 - Runs it starts record it as the [agent](/docs/concepts/agents/) that started them, and it has its own row under **Agents** in **Settings**, where you can cap how often it may run tools and allow it to cancel its runs.
 
@@ -201,7 +201,7 @@ A run that is waiting before it reached any step, for example because the actuat
 
 Secret config values never appear in a receipt or any other tool result, because Actuate replaces them with `[secret]` (see [keys and tokens](/docs/concepts/capabilities/#redaction)).
 
-`actuate_get_run` answers the same way as the original call: the output once the run is `COMPLETED`; a tool error once it is `FAILED` (`RUN_FAILED`, naming the step that failed) or `CANCELLED` (`RUN_CANCELLED`); otherwise the same receipt, worded "is still waiting".
+`actuate_get_run` answers the same way as the original call: the output once the run is `COMPLETED`; a tool error once it is `FAILED` (`RUN_FAILED`, naming the step that failed) or `CANCELLED` (`RUN_CANCELLED`); otherwise the same receipt, worded "is still waiting". An agent token or a signed-in app finds only the runs it started: any other run ID, even one that exists, answers `NOT_FOUND`. A full token finds any run of the endpoint's actuators.
 
 ### Tasks
 
