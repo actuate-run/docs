@@ -256,7 +256,7 @@ Agents and webhook senders retry. Give the call a key that names the action, and
 - Use something stable such as `refund-<orderId>` or the sender's delivery ID, not a random value per attempt.
 - For callers that send no key, such as most chat clients, declare the input fields that identify a request with [`idempotencyKey`](/docs/reference/sdk/#idempotencykey), for example `["orderId"]`. A call over MCP or the run API that repeats their values returns the run that is still running or waiting, or that completed in the last 24 hours. See [key fields](/docs/concepts/mcp-and-openapi/#key-fields).
 
-A duplicate call returns the first run's record and starts no pass. Today, on the hosted platform, it still counts as one run against your runs per month and the run rate (and against an agent's [per-token limits](/docs/concepts/agents/#limits)), because the platform admits the call before the actuator looks up the key. So keys protect you from acting twice, but they don't make retries free.
+A duplicate call returns the first run's record and starts no pass. On the hosted platform it doesn't count against your runs per month or an agent's [per-token limits](/docs/concepts/agents/#limits), but it still takes a place in the plan's run rate, so a loop of retries is refused at that rate. The platform admits a call before the actuator looks up the key, so a duplicate that arrives while the run rate is full or the month's runs are used up is refused (`RATE_LIMITED` or `BUDGET_EXHAUSTED`) instead of returning its run.
 
 A key only matches the same key. When separate calls for the same thing can arrive with different keys, or none, check for earlier work in a step before acting:
 
@@ -443,11 +443,11 @@ What the test actuator gives you:
 | `t.event(key, payload)` | Post an event, as `POST /events/:key` does |
 | `t.pay(referenceId, payment)` | Pay a bill, by posting `payment.<referenceId>` with a `PaymentEvent` filled in from the bill |
 | `t.run(runId)`, `t.steps(runId)`, `t.logs(runId)` | The run record, its journal and its log lines. The record's `output` (here and from `t.start`) is typed as your `run` returns it; `t.run<T>(runId)` picks another type |
-| `t.pending()` | Steps waiting for a person, oldest first |
+| `t.pending()` | Steps waiting for a person, oldest first, each with the `input` the approver is shown (`{ text, notInSchema?, shortened }`, from 0.7) |
 | `t.rows(table)` | Every row of one of your tables |
 | `t.query(sql, params)` | SQL straight against the database, not metered, for assertions |
 | `t.usage(runId)` | The run's passes, statements, and rows read and written. Without a run ID, the totals of every run. See [measuring rows](#measuring-rows) |
-| `t.messages`, `t.bills`, `t.refunds`, `t.prompts`, `t.requests`, `t.approvals` | What the fakes recorded: messages sent, bills created, refunds, LLM requests, HTTP requests, and approval and input requests with their links (each `message` a string, `""` when the step gave none) |
+| `t.messages`, `t.bills`, `t.refunds`, `t.prompts`, `t.requests`, `t.approvals` | What the fakes recorded: messages sent, bills created, refunds, LLM requests, HTTP requests, and approval and input requests with their links (each `message` a string, `""` when the step gave none, and from 0.7 its `showInput`, plus the `input` a notification carries when that is `"notify"`) |
 | `t.ownerNotifications` | Messages sent with [`ctx.notifyOwner`](/docs/concepts/actuators/#message-the-owner), each an [`OwnerNotification`](/docs/reference/sdk/#ownernotification) with `text`, `subject`, `runId`, `actuator` and `idempotencyKey`. Each is reported sent |
 | `t.close()` | Closes the database, and gives `Date` back once the last open test actuator closes |
 

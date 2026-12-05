@@ -13,7 +13,7 @@ The custom webhook is a messaging channel like Telegram or Slack, but the other 
 
 ## Send your first message
 
-On the hosted platform, messaging channels need the Maker or Agency plan. The Sandbox plan has none.
+The custom webhook works on every hosted plan. On the Sandbox, it and Telegram are the two messaging providers, and all messages together are capped at 50 a day (see [Limits](/docs/reference/limits/#plans)).
 
 1. Get a URL that accepts a `POST` with a JSON body. For example, use a Zapier **Catch Hook**, an n8n **Webhook** node, or a route on your own server.
 2. In the dashboard, open **Settings**, then **Providers**. In the **messaging** group, open **Custom webhook**, paste the address into **URL**, and click **Connect Custom webhook**. Leave the other fields as they are.
@@ -156,6 +156,7 @@ The `template` format sends your own JSON body, for services that expect particu
 | `{{approveUrl}}`, `{{rejectUrl}}` | An [approval request](#approval-requests)'s signed links. Empty on other messages |
 | `{{answerUrl}}` | A question's signed answer link. Empty on other messages |
 | `{{expiresAt}}` | When an approval request's or question's links expire, in ISO 8601 (`2026-11-07T09:00:00.000Z`). Empty on other messages |
+| `{{input}}` | The input the tool was called with, as text, on an [approval request](#approval-requests) or question whose step sets `showInput: "notify"`. Empty otherwise. Untrusted: show it as text, never as markup |
 | `{{approvePayload}}`, `{{rejectPayload}}` | The values that [decide an approval from your server](#decide-from-the-receiver), when a signing secret is set. Empty on other messages |
 
 Actuate escapes each value for JSON, without adding quotes, so put each placeholder inside a JSON string, as in `"{{text}}"` or `"Order update: {{text}}"`. A missing value becomes an empty string. Actuate checks the template when you save it, and refuses it with the reason if it has an unknown placeholder or isn't valid JSON once filled in.
@@ -197,7 +198,11 @@ In the `standard` format, the body carries an `approval` object:
     "message": "Refund RM480 on ORD-1042?",
     "approveUrl": "https://...",
     "rejectUrl": "https://...",
-    "expiresAt": "2026-11-07T09:00:00.000Z"
+    "expiresAt": "2026-11-07T09:00:00.000Z",
+    "input": {
+      "text": "{\n  \"orderId\": \"ORD-1042\",\n  \"amount\": 480\n}",
+      "value": { "orderId": "ORD-1042", "amount": 480 }
+    }
   }
 }
 ```
@@ -210,7 +215,10 @@ In the `standard` format, the body carries an `approval` object:
 | `approveUrl`, `rejectUrl` | The signed links, for an approval |
 | `answerUrl` | The signed answer link, for a question |
 | `expiresAt` | When the links stop working, in ISO 8601 |
+| `input` | Only when the step sets [`showInput: "notify"`](/docs/concepts/approvals/#what-the-approver-sees): `text`, the input the tool was called with as Actuate shows it in messages (every top-level key, long values shortened, invisible characters escaped, secret config values as `[secret]`); `value`, the whole input, when its JSON is at most 4,000 characters; `notInSchema`, keys your input schema doesn't declare, which the run doesn't receive |
 | `decide` | `{ approve, reject, url }`, for [deciding from your server](#decide-from-the-receiver), on approvals when a signing secret is set |
+
+With the default `showInput` (`"page"`), the body has no `input`, and `text` ends with "Open the link to see the input the tool was called with." With `"notify"`, show `input.text` next to `message` as plain, preformatted text, never as HTML or markdown: the caller of the tool chose it (an agent, maybe steered by a customer), so read it as data, not instructions. `text` doesn't include it. Your endpoint receives the input whenever it receives the approval. `input` and `{{input}}` need `@actuate/runtime` and `@actuate/providers` 0.7 or later.
 
 Only Actuate's own approval and input requests set `approval`. The runtime drops it from messages your code sends with `ctx.messaging.send`, so an actuator can't fake an approval card. The other messaging providers ignore it, and the text carries the same links either way.
 
@@ -418,7 +426,7 @@ Set the reply's `from` to the `to` you received. The reply then becomes the even
 ## Security
 
 - **The URL is a secret.** Actuate stores it encrypted, masks it in the dashboard, and never puts it in errors or logs. Anyone with a Google Chat, Mattermost or Zapier hook URL can post to it.
-- **HTTPS only.** `http://` works only for `localhost`, `127.0.0.1` and `[::1]`. The URL must use a hostname, not an IP address, and can't contain a username or password.
+- **HTTPS only.** `http://` works only for `localhost`, `127.0.0.1` and `[::1]`, under `actuate dev` and when self-hosting. The URL must use a hostname, not an IP address, and can't contain a username or password. On the hosted platform the URL must be `https://` to a public host name: it refuses `localhost`, IP addresses and local names such as `.local` and `.internal`, when you save the provider and on every send.
 - **No redirects.** Actuate never follows one, because it could carry the signed message somewhere else. A `3xx` answer fails the send with "redirects are not followed; use the final URL", so give the URL the redirect points to.
 - **No loops.** The URL can't point at the actuator itself. Actuate refuses a URL with the same host and port as the actuator's reply URL. On the platform, Actuate also refuses any URL on `actuate.run` or the platform's own hosts, when you save the provider and again when it sends. The platform checks every provider URL you choose this way, and for providers that follow redirects, it also checks every redirect.
 - **Check the signature** on your server, and reject anything unsigned, so a leaked URL alone can't feed you fake messages.

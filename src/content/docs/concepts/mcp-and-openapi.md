@@ -111,7 +111,7 @@ The hosted server speaks both the stateless 2026-07-28 protocol and the older, s
 | `2026-07-28` | Stateless. There is no `initialize` and no `Mcp-Session-Id`. Every request carries its protocol version and client capabilities in `_meta`, and the matching `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers. `server/discover` describes the server |
 | `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05` | `initialize` picks the version. A client that asks for a version not in this list gets `2025-11-25`. The server returns an `Mcp-Session-Id`, which it uses only to [deduplicate retried calls](#idempotent-receipts) |
 
-The server implements `tools/list`, `tools/call` and, for session-based clients, `initialize` and `ping`. It answers every request with a JSON response and never opens a server-to-client stream, so `GET` and `DELETE` on an MCP endpoint return `405` with `Allow: POST`. The server still serves the legacy HTTP+SSE transport (protocol 2024-11-05) at `/sse` and `/a/<id>/sse` for old clients, with an API token only.
+The server implements `tools/list`, `tools/call` and, for session-based clients, `initialize` and `ping`. For 2026-07-28 clients it also implements `server/discover` and the [Tasks extension](#tasks) (`tasks/get`, `tasks/update`, `tasks/cancel`). It answers every request with a JSON response and never opens a server-to-client stream, so `GET` and `DELETE` on an MCP endpoint return `405` with `Allow: POST`. The server still serves the legacy HTTP+SSE transport (protocol 2024-11-05) at `/sse` and `/a/<id>/sse` for old clients, with an API token only.
 
 Errors follow the protocol:
 
@@ -121,6 +121,10 @@ Errors follow the protocol:
 | 2026-07-28 request naming a version the server doesn't support | `400`, error `-32022`, with `data.supported` listing the versions above |
 | 2026-07-28 request without `_meta["io.modelcontextprotocol/protocolVersion"]` or `_meta["io.modelcontextprotocol/clientCapabilities"]` | `400`, error `-32602` |
 | Session-based request with an `MCP-Protocol-Version` header the server doesn't support | `400`, error `-32600`, with `data.supported` |
+| 2026-07-28 `tasks/get`, `tasks/update` or `tasks/cancel` without `Mcp-Name` set to `params.taskId` | `400`, error `-32020` |
+| 2026-07-28 `tasks/get`, `tasks/update` or `tasks/cancel` from a client that didn't list `io.modelcontextprotocol/tasks` in its capabilities | `400`, error `-32021`, with `data.requiredCapabilities` naming the extension |
+| A task that doesn't exist, or that this token may not read | Error `-32602` ("Task not found"), with status `200` |
+| More than 600 task requests needing a fresh read in a minute from one agent token (1,200 for a full token), for a task it hasn't read before | `429` with `Retry-After`, error `-32603` ("Rate limited (not a server fault)"), with a `RATE_LIMITED` object in `data`. A task it has read gets its last answer instead |
 | Unknown method | Error `-32601` (`404` for 2026-07-28 requests) |
 | Unknown tool | Error `-32602`, with status `200` |
 | A request body that isn't JSON | `400`, JSON-RPC error `-32700` (parse error), giving the line and column |
@@ -129,6 +133,17 @@ Errors follow the protocol:
 Errors in a tool call itself, such as invalid arguments, a refused run or a failed run, are not protocol errors. The result has `isError: true`, a message for the model, and a JSON line with a `code` and whether to retry, which is also in `_meta["run.actuate/error"]`. See [tool errors](/docs/guides/connect-your-agent/#tool-errors).
 
 A request without credentials, or with a token that is expired, revoked or for another endpoint, gets `401` with a `WWW-Authenticate` header that points MCP clients at the sign-in server. See [Platform API](/docs/reference/platform-api/#mcp-authorization).
+
+## Tasks
+
+A run can wait for hours or days, and a tool call answers after the run's first pass. Session-based clients, and 2026-07-28 clients without tasks, get a [receipt](/docs/guides/connect-your-agent/#the-receipt) and check on the run with `actuate_get_run`. A 2026-07-28 client that supports the [MCP Tasks extension](https://modelcontextprotocol.io/extensions/tasks/overview) (`io.modelcontextprotocol/tasks`) gets a task for a run that is still running or waiting, and follows it with `tasks/get` until it ends with the result the call would have returned.
+
+- A task is the run. It has no storage of its own, and lives as long as your plan keeps the run.
+- Only the token that started the run can read or cancel its task. A full token can read any run of the endpoint's actuators. Everything else is "Task not found".
+- The server never pushes task updates, since it never opens a stream: clients poll, at the `pollIntervalMs` each answer suggests. Polling faster isn't refused; it gets the previous answer again.
+- The extension isn't defined for session-based versions. Their older experimental tasks need a `tasks/result` that holds the request open until the run ends, which a server answering with JSON only can't do for a run that waits days, so session-based clients never see a task.
+
+See [tasks](/docs/guides/connect-your-agent/#tasks) for the statuses, limits and errors.
 
 ## Tool list changes
 
@@ -170,7 +185,7 @@ A call that sends no key of its own gets one derived from those fields' values. 
 - Each field is a top-level, required field of the input schema whose type is a string, number, integer or boolean, or an enum or literal of those. `defineActuator` throws for a name that isn't a top-level field or has another type, and for an empty or repeated list. The [deploy checks](/docs/reference/cli/#the-deploy-checks) also refuse a field that is optional or has a default (rule `idempotency-key`). Schemas named with `.meta({ id })` pass.
 - Actuate computes the key from the arguments as the caller sent them, once they pass the input schema. Zod's defaults, coercion and transforms don't apply, so `"A-1"` and `"a-1"` are two orders even if your schema lowercases the field. Only the listed fields count. Other fields, and the order of the keys in the call, make no difference.
 - MCP tool calls and the run API (`POST /a/<id>/run`) get the key. Webhooks and cron never do. Neither do your own actions as the owner. **Start run** in the dashboard, [`actuate run`](/docs/reference/cli/#actuate-run) and **Run again** always start a new run.
-- Every caller of the actuator shares the key. Another agent token that sends the same values gets the same run back. It can't cancel that run, and doesn't see it in `actuate_list_runs`.
+- Every caller of the actuator shares the key. Another agent token that sends the same values gets the same run back. It gets that run's status and result in the answer to its own call, but it can't cancel the run, doesn't see it in `actuate_list_runs`, and can't read it again with `actuate_get_run`.
 - The server lists a tool with key fields as `idempotentHint: true`, unless you set `hints.idempotent: false`. The OpenAPI document names the key fields on the run endpoint, and the server's instructions tell agents that a repeat of those values counts as a retry.
 
 ### A key from the caller
@@ -190,7 +205,7 @@ The caller can also put an idempotency key in the call's `_meta`:
 - Keys are per actuator, so the same key on two tools starts two runs. The server also keeps MCP keys apart from HTTP `Idempotency-Key` values, so a key sent over MCP never matches one sent to `/run`.
 - Without a key, a session-based client (2025-11-25 and earlier) that repeats a call with the same JSON-RPC `id` in the same session gets the first call's receipt. The server checks that first, then the key fields. A 2026-07-28 client has no session, and JSON-RPC IDs are reused across processes, so without a key only the key fields catch a retry. A tool without them starts a new run for every call.
 
-The same guarantees are available over plain HTTP, with the [`Idempotency-Key` header](/docs/concepts/triggers/#idempotency-key) and the same key fields. A duplicate returns the first run but still counts as a run against your plan; see [send idempotency keys](/docs/guides/best-practices/#send-idempotency-keys).
+The same guarantees are available over plain HTTP, with the [`Idempotency-Key` header](/docs/concepts/triggers/#idempotency-key) and the same key fields. A duplicate returns the first run. It doesn't count against your runs per month, but it does count against the run rate; see [send idempotency keys](/docs/guides/best-practices/#send-idempotency-keys).
 
 ## Self-hosted
 
