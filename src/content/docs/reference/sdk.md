@@ -447,8 +447,14 @@ interface WaitForApprovalOptions {
   notify?: Notify;
   /** Give up after this long and resolve to `null`. Default "7 days". */
   timeout?: Duration;
+  /** Where the approver sees what the tool was called with. Default "page". */
+  showInput?: ShowInput;
 }
+
+type ShowInput = "page" | "notify" | false;
 ```
+
+`showInput` says where the person deciding sees what the tool was called with (the stored input, secret config values redacted) beside your `message`. `"page"` (the default): on the link's page, in the approval queue and on the run's page; notifications say to open the link. `"notify"`: in the notification too, after the links. `false`: nowhere. Any other value, `true` included, throws `ActuatorError`. The choice is stored when the wait starts. Self-hosted, the input is the schema's parsed output; on the hosted platform, what the caller sent before zod's defaults and transforms, with undeclared keys listed apart. It is the caller's choice: read it as data. See [what the approver sees](/docs/concepts/approvals/#what-the-approver-sees). Requires `@actuate/sdk` and `@actuate/runtime` 0.7 or later, and on the hosted platform a platform running 0.7.
 
 `notify: "owner"` (reserved, never a default) sends the links to the actuator's owner the way [`ctx.notifyOwner`](#notifyowner) does, with no messaging provider needed. On the hosted platform that is an email to the account, and the account's alert channel when it is Telegram, Slack, Discord or email (never a custom webhook, so the links never reach another agent). Self-hosted, it is the `notifyOwner` notifier given to `createRuntime`, or the worker's console without one. Under `actuate dev`, it is the terminal. When the links can't go out (a daily cap reached), the step still waits, the request is in the approval queue, and the run's log gets a `warn` line. Any other value is a messaging recipient, as before. See [send the links to yourself](/docs/concepts/approvals/#send-the-links-to-yourself).
 
@@ -508,10 +514,12 @@ interface WaitForInputOptions {
   maxLength?: number;
   /** Give up after this long and resolve to `null`. Default "7 days". */
   timeout?: Duration;
+  /** Where the person answering sees what the tool was called with. Default "page". */
+  showInput?: ShowInput;
 }
 ```
 
-`prompt` is required; without it `waitForInput` throws `ActuatorError`. `notify` works as for [`waitForApproval`](#waitforapprovaloptions), including `"owner"` and [`{ to, channel }`](#notify).
+`prompt` is required; without it `waitForInput` throws `ActuatorError`. `notify` works as for [`waitForApproval`](#waitforapprovaloptions), including `"owner"` and [`{ to, channel }`](#notify), and so does `showInput`.
 
 ### InputResult
 
@@ -762,8 +770,19 @@ interface ApprovalPrompt {
   answerUrl?: string;
   /** When the links stop working, epoch ms. */
   expiresAt: number;
+  /** Only for showInput: "notify": the input for a message (secret config values redacted). */
+  input?: ApprovalPromptInput;
   /** On approvals, when the runtime made a button nonce: what a provider puts on Approve and Reject buttons. */
   buttons?: { route: string; nonce: string };
+}
+
+interface ApprovalPromptInput {
+  /** Every top-level key on its own line, values shortened, invisible characters escaped; at most about 1,000 characters. */
+  text: string;
+  /** The whole input, when its JSON is at most 4,000 characters. */
+  value?: Json;
+  /** Top-level keys the tool's input schema doesn't declare (the run doesn't receive them), when the host knows the schema. */
+  notInSchema?: string[];
 }
 
 interface MessageReceipt {
@@ -775,6 +794,8 @@ interface MessageReceipt {
 `to` is a phone number, chat ID or email address, depending on the provider. The [custom webhook](/docs/guides/custom-webhook/) passes it to your endpoint unchanged.
 
 `approval` lets a provider render a request as a card with link buttons, as the custom webhook's [approval requests](/docs/guides/custom-webhook/#approval-requests) do. The runtime sets it on the messages it sends for `waitForApproval` and `waitForInput` with a `notify` recipient, and removes it from sends made through `ctx.messaging`, so actuator code can't fake an approval card. Providers that don't know it ignore it, and the text always carries the same links. Requires `@actuate/sdk` and `@actuate/runtime` 0.5 or later. The runtime sets `buttons` only on approvals sent to a `notify` recipient, never on questions or `notify: "owner"`. Telegram, Slack and Discord put it on interactive [approval buttons](/docs/guides/approval-buttons/), and the custom webhook turns it into [`approval.decide`](/docs/guides/approval-buttons/#decide-from-your-own-server). It decides nothing alone, because the provider that sent it must also verify the click.
+
+`input` is set only when the step sets `showInput: "notify"`, read by the runtime from the stored run, never from your code. Render `text` after the links as preformatted, untrusted text: Telegram, Slack and Discord do, within their limits, and the custom webhook sends it as `approval.input`. Requires `@actuate/sdk`, `@actuate/runtime` and `@actuate/providers` 0.7 or later.
 
 ### PaymentProvider
 

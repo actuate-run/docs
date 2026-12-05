@@ -38,7 +38,8 @@ The isolate's environment contains only your declared capability clients. There 
 | Scheduled runs per month, apart from runs | 750 | None, they count as runs | None, they count as runs |
 | SQLite per actuator | 25 MB | 500 MB | 5 GB |
 | SQLite in total, all actuators | 50 MB | 500 MB | 5 GB, pooled |
-| Providers | `http` to declared domains only | All | All |
+| Providers | Messaging through Telegram or a custom webhook, and `http` to declared domains | All | All |
+| Messages sent per UTC day | 50 | No limit | No limit |
 | Longest sleep or wait | 7 days | Unlimited | Unlimited |
 | Run rate | 60 per minute | 600 per minute | 1,200 per minute |
 | Passes per month | 10,000 | 800,000 | 3,000,000 |
@@ -60,16 +61,31 @@ The isolate's environment contains only your declared capability clients. There 
 
 - **Runs** count every run, including cron runs. On the Sandbox, a run a [cron schedule](/docs/concepts/triggers/#cron) starts counts against the month's 750 scheduled runs first, and against runs once those are used. Runs started any other way never use them. **Passes** count the first pass of a run and every wake-up after it. A pass that runs or waits longer than 5 seconds (on a slow API or LLM call) counts one more for every further 5 seconds, so a pass of 12 seconds counts as 3. The run page shows them next to the passes, as "+N for long passes". This counts toward the monthly budget only, not the passes per run. **Rows written** and **rows read** count every billed SQLite row your actuators write or read, journal included. **Outbound HTTP requests** count every `ctx.http` call. Provider calls (messaging, payment, LLM) do not count.
 - The platform checks the SQLite total when a run starts, and the per-actuator size before each run and after every statement.
-- The free Sandbox has no messaging, payment or LLM providers. It is for building and exposing MCP tools, not for sending messages or taking payments.
+- The free Sandbox can send messages through two providers only: a [Telegram bot](/docs/concepts/capabilities/#bring-your-own-credentials) and a [custom webhook](/docs/guides/custom-webhook/). It has no WhatsApp, Slack, Discord or email (Resend) messaging, and no payment or LLM providers. Settings → Providers in the dashboard refuses the others with `402`, and so does the deploy for an actuator that declares `payment` or `llm`.
+- **Messages sent per UTC day** count every message sent through your messaging providers, from all your actuators and on every channel: `ctx.messaging.send` and the approval and input links sent with `notify: "<recipient>"`. Links sent with `notify: "owner"` go by email and don't count. A send counts even if it then fails, including one the provider refuses before sending (an empty chat ID, say): check recipients before you send. A send the cap refuses doesn't count. Once the day's messages are used up, `ctx.messaging.send` throws `The Sandbox plan sends at most 50 messages a day, and today's are used up. Sending works again at 00:00 UTC (…)`, and an approval or input request is not sent: the run's log says why, the run still waits, and you can decide it on the dashboard's Approvals page. A step with `retries` retries as usual; a retry after 00:00 UTC sends. **Settings → Plan** shows "Messages today".
+- If you move from Maker to the Sandbox with another messaging provider configured (say Slack), it stays configured, but sending through it fails until you upgrade again or remove it. When it is your default channel, make Telegram or your custom webhook the default under **Settings → Providers**. A deploy needs a Telegram or custom webhook provider for an actuator that declares `messaging`.
 - The run rate is a sliding window per account.
 - A call that an [idempotency key](/docs/guides/best-practices/#send-idempotency-keys) answers with an existing run counts against the run rate, but not against runs per month. Neither does a start the platform refuses after admitting it (the actuator is paused, or its database is full).
 - **Actuators** count every actuator you have deployed, paused ones included. [Deleting one](/docs/reference/platform-api/#deleting-an-actuator) frees its place at once; its usage this month still counts.
 - A [retry](/docs/guides/retry-and-rollback/) from the failed step, each run in a bulk retry, and **Run again** each count as one run, against runs per month and the run rate. A rollback counts as a deploy.
-- The platform emails [alerts](/docs/guides/alerts/) on every plan, and Maker and Agency can also send them to one of your messaging channels. Alert emails (test alerts included) are capped per day (UTC). The last one says so, and alerts after it still reach your messaging channel and the dashboard. The platform keeps [agent analytics](/docs/concepts/agents/#analytics) for the period above.
+- The platform emails [alerts](/docs/guides/alerts/) on every plan, and Maker and Agency can also send them to one of your messaging channels (on the Sandbox, alerts stay email-only, even with a Telegram provider). Alert emails (test alerts included) are capped per day (UTC). The last one says so, and alerts after it still reach your messaging channel and the dashboard. The platform keeps [agent analytics](/docs/concepts/agents/#analytics) for the period above.
 - A run finishes on the version it started on (see [version pinning](/docs/guides/retry-and-rollback/#runs-stay-on-their-version)). Each day an earlier version has runs waking next to the current one counts once against the monthly allowance above (a rollback to the same code doesn't count). After that, those runs fail with a message saying so, and a retry moves them to the current version. Runs on the current version are never affected.
 - Agency also adds client portals, the approval queue, a white-label domain (portals, webhook URLs, provider callbacks and approval links on your own domain), and Excel and SQLite exports. It arrives with Stage 2.
 
-Billing is through Stripe. Paid plans are billed on the 1st of each month (UTC), the day monthly limits reset; your first charge covers the rest of the month you upgrade in, pro rata. See [actuate.run](https://actuate.run) for prices.
+### What a typical run costs
+
+Most runs use a small part of each budget. Measured on the hosted platform, with the runtime's own bookkeeping (the journal) included:
+
+| A run that | Passes | Rows written | Rows read |
+| --- | --- | --- | --- |
+| Does one step and returns | 1 | about 4 | about 9 |
+| Does ten steps and returns | 1 | about 13 | about 9 |
+| Sleeps once, then continues | 2 | about 9 | about 44 |
+| Waits for an event or an approval | 2 | about 10 | about 25 |
+
+Your own `ctx.db` statements add to these: an `INSERT` of one row into a table with one index writes two rows. So the Sandbox's 250,000 rows written a month are 250 for each of its 1,000 runs, where a typical run needs 4 to 15. The budgets that run out first in practice are runs, and passes for runs that wake often (see [write efficient actuators](/docs/guides/best-practices/)).
+
+Billing is through Stripe, by card, in USD or MYR. Paid plans are billed on the 1st of each month (UTC), the day monthly limits reset; your first charge covers the rest of the month you upgrade in, pro rata. See [actuate.run](https://actuate.run) for prices.
 
 ## Guards on the hosted platform
 

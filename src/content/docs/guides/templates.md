@@ -42,7 +42,7 @@ These are actuators that webhooks and cron schedules start.
 | `github-release-telegram` | Posts a Telegram message when a GitHub release is published | messaging |
 | `daily-report` | Collects events during the day and sends a morning summary on a cron | messaging |
 
-`order-status` and `payment-reconciler` (whose `messaging` is optional) deploy on the free Sandbox plan. The others declare `messaging`, `payment` or `llm`, so deploying them needs Maker. All of them run under `actuate dev` with no account.
+Templates that declare only `messaging`, or nothing, deploy on the free Sandbox plan, with a Telegram bot or a [custom webhook](/docs/guides/custom-webhook/) as the messaging provider and up to 50 messages a day: `order-status`, `payment-reconciler`, `github-release-telegram`, `daily-report`, `approve-message`, `escalate-to-human`, `schedule-follow-up` and `lead-intake`. `lead-intake` emails the lead, so it needs an email provider (Resend, on Maker) or a custom webhook that sends the email. On the Sandbox, a run waits at most 7 days, so a `schedule-follow-up` send time further ahead fails the run when its wait starts; set its `maxDaysAhead` to 7 there. `deposit-reminder`, `refund-order` and `support-escalation` declare `payment` (and `support-escalation` also `llm`), so deploying them needs Maker. All of them run under `actuate dev` with no account.
 
 Read each template's README for the configuration and credentials it needs. `.env.example` lists the variables.
 

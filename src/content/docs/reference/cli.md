@@ -135,8 +135,8 @@ Runs the actuator locally on `workerd` (through wrangler) with the same step eng
 - When the actuator declares a capability the plan lacks and you chose the plan, warns at startup instead:
 
   ```text
-  ⚠  The Sandbox plan (from --plan) has no messaging: the platform will refuse to deploy this actuator.
-     With the guards on, calls on ctx.messaging fail here too, with the platform's message.
+  ⚠  The Sandbox plan (from --plan) has no payment: the platform will refuse to deploy this actuator.
+     With the guards on, calls on ctx.payment fail here too, with the platform's message.
      Develop for another plan with --plan maker.
   ```
 - Bundles the file and rebuilds on every save.
@@ -198,7 +198,9 @@ After a pass ends, its database and provider clients stop working, as on the pla
     The hosted platform stops a pass here too (Sandbox plan). Restart with --no-guards to turn the local guards off.
 ```
 
-The plan's capabilities are guarded only for a plan you chose (with `--plan`, `ACTUATE_PLAN` or your login). Then calls on a capability the plan lacks fail with the platform's message, `The Sandbox plan cannot use messaging. Upgrade to Maker to use providers.`, and an optional capability it lacks is `undefined`, as on the platform. When the plan is only the default, they work, so a fresh project from a template that sends messages runs as it is; the deploy check at startup tells you the platform would refuse it.
+The plan's capabilities are guarded only for a plan you chose (with `--plan`, `ACTUATE_PLAN` or your login). Then calls on a capability the plan lacks fail with the platform's message, `The Sandbox plan cannot use payment. Upgrade to Maker for payment providers.` (before `@actuate/cli` 0.7: `Upgrade to Maker to use providers.`), and an optional capability it lacks is `undefined`, as on the platform. When the plan is only the default, they work, so a fresh project from a template that takes payments runs as it is; the deploy check at startup tells you the platform would refuse it.
+
+From `@actuate/cli` 0.7, on a plan that limits messaging kinds (the Sandbox: Telegram and a custom webhook), a send through another kind you picked in `.dev.vars` (`ACTUATE_MESSAGING=slack`) fails the same way, before anything is sent: `The Sandbox plan sends messages through Telegram or a custom webhook only, not Slack. Upgrade to Maker to send through Slack.` `actuate test` doesn't check kinds (its recording fakes have none), and neither tool counts the Sandbox's 50 messages a day: only the platform does.
 
 `actuate dev` doesn't mirror the 50 ms CPU limit (local machines differ too much), the monthly budgets or the database size limits.
 
@@ -273,7 +275,7 @@ Platform guards: Sandbox plan (the default: not logged in), unless a test passes
 ℹ duration_ms 311.219531
 
 Deploy checks for actuator.ts, Sandbox plan (the default: not logged in): 0 error(s), 1 warning(s). They don't fail the tests; `actuate check --platform` has the details.
-  warn   The Sandbox plan cannot use messaging. Upgrade to Maker to use providers. That is only the default plan here: log in or pass --plan to check against yours.  (plan-capability)
+  warn   The Sandbox plan cannot use payment. Upgrade to Maker for payment providers. That is only the default plan here: log in or pass --plan to check against yours.  (plan-capability)
 ```
 
 It exits with status 1 when a test fails. Write tests with `testActuator` from `@actuate/cli/testing`. See [unit tests with testActuator](/docs/guides/best-practices/#unit-tests-with-testactuator).
@@ -329,7 +331,7 @@ actuate.config.json:1:1  warn   actuate.config.json sets the secret field apiKey
 | `config` | `actuate.config.json` is valid JSON and matches the config schema. It reports invalid JSON by line and column, never by quoting the text around the error, which could be part of a secret | |
 | `config-secret` | `actuate.config.json` sets no `secret()` field while git would commit it (a warning; checked locally only, also with `--no-config`, and once when `actuate dev` starts) | |
 | `secret-default-not-redacted` | No `secret()` field has a default that redaction can't hide: a boolean, or a value shorter than 6 characters. A default on a parent object counts for the secret fields it sets (a warning; `@actuate/cli` 0.4.1 or later) | |
-| `provider-missing` | A provider is set up in the dashboard for every required capability | Login |
+| `provider-missing` | A provider is set up in the dashboard for every required capability. From `@actuate/cli` 0.7, only a provider the plan allows counts: on the Sandbox, Telegram or a custom webhook for `messaging` | Login |
 | `actuator-limit` | A new actuator fits the plan's number of actuators | Login |
 | `deploy-budget` | Deploy attempts are left this month (an error when none are, a warning from 90% used) | Login |
 
@@ -344,7 +346,7 @@ Deploy checks for the Sandbox plan (from --plan). The provider, actuator-count a
   error  Cron "*/5 * * * *" fires more often than every 60 min. The Sandbox plan allows 3 schedules, at least 60 min apart.  (cron)
   warn   Every cron run starts with the input {}, which the input schema rejects, so every firing fails. Make the fields optional or give them defaults.  (cron-input)
   error  http.allow entry "10.0.0.1": IP addresses are not allowed.  (http-allow)
-  error  The Sandbox plan cannot use messaging. Upgrade to Maker to use providers.  (plan-capability)
+  error  The Sandbox plan cannot use payment. Upgrade to Maker for payment providers.  (plan-capability)
 
 3 error(s), 1 warning(s)
 ```
