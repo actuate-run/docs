@@ -53,7 +53,7 @@ Steps in the same pass run in the same invocation, so splitting a heavy loop int
 
 Three hosted budgets depend on how you work rather than on how many runs you have:
 
-- **Deploys per month.** Every deploy attempt that reaches the platform counts, including one that fails its checks, and a rollback counts as a deploy. See [deploy when it works locally](#deploy-when-it-works-locally).
+- **Deploys per month.** Every deploy that reaches the platform counts, including one the platform refuses, and a rollback counts as a deploy. See the [deploy budget](/docs/reference/limits/#deploy-budget) and [deploy when it works locally](#deploy-when-it-works-locally).
 - **Days an earlier version runs next to the current one.** A run finishes on the version it started on. Each day an earlier version has runs waking counts once against a monthly allowance (see [plans](/docs/reference/limits/#plans)). Deploy several times while runs are waiting and several earlier versions stay in use. A run that waits in one long sleep wakes once; a run that polls every hour wakes every day and keeps its version counted every day. See [runs stay on their version](/docs/guides/retry-and-rollback/#runs-stay-on-their-version).
 - **Alert emails per day.** A run that ends `FAILED` sends a [`run_failed` alert](/docs/guides/alerts/) (at most one per actuator per hour), and alert emails are capped per account per day (see [plans](/docs/reference/limits/#plans)). Return a result for outcomes you expect, such as "not found" or "rejected", instead of throwing.
 
@@ -306,7 +306,7 @@ A write outside a step also costs rows, because it runs again, and writes rows a
 
 ### Deploy when it works locally
 
-Every deploy attempt that reaches the platform counts against your plan's [monthly deploy budget](/docs/reference/limits/#plans), including attempts the platform refuses. So `actuate deploy` checks what it can before it uploads anything, and stops on errors, which then don't count:
+Every deploy that reaches the platform counts against your plan's [deploy budget](/docs/reference/limits/#deploy-budget), including one the platform refuses. So `actuate deploy` checks what it can before it uploads anything, and stops on errors, which then don't count:
 
 - replay safety (`actuate check`);
 - an actuator file that doesn't load, and a bundle over 5 MB;
@@ -537,5 +537,5 @@ Before you deploy:
 - Write tests in `actuator.test.ts` with `testActuator` from `@actuate/cli/testing`: start runs with `t.start`, move the clock with `t.advance`, decide with `t.approve`, `t.reject` or `t.answer`, post events with `t.event`, and assert the run's status, its steps, what the fakes recorded (`t.messages`, `t.bills`), the rows in your tables (`t.rows(table)`), and its passes and rows written (`t.usage(runId)`). To test that an expired or used link is refused, keep it from `t.approvals` and call `t.followLink(url)`. Run them with `npx actuate test`.
 - Run the actuator with `npx actuate dev`, start runs with `npx actuate run '<json>' --local`, move waiting runs on with `npx actuate event`, `approve`, `reject` or `answer` (each with `--local`), and read them with `npx actuate logs <runId> --local`. A `[platform guard]` message means the deployed actuator would fail the same way.
 - Run `npx actuate deploy --dry-run`. It must exit with status 0. Check that the capabilities, cron schedules and `httpAllow` it prints are what you meant.
-- Deploy only when all of that passes. Every deploy attempt counts against the monthly deploy budget, failed ones included.
+- Deploy only when all of that passes. Every deploy that reaches the platform counts against the [deploy budget](/docs/reference/limits/#deploy-budget), including one the platform refuses.
 ```

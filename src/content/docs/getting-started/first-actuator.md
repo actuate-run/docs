@@ -19,9 +19,9 @@ export const ConfigSchema = z.object({
 });
 
 export const InputSchema = z.object({
-  customerName: z.string(),
-  phone: z.string().regex(/^\+60\d{9,10}$/),
-  appointmentIso: z.string().datetime(),
+  customerName: z.string().min(1),
+  contact: z.string().min(3).describe("Phone number or chat ID to message"),
+  appointmentIso: z.string().datetime({ offset: true }),
 });
 
 export default defineActuator({
@@ -32,13 +32,13 @@ export default defineActuator({
   capabilities: ["payment", "messaging"], // declared, not ambient
   async run(ctx, input, config) {
     await ctx.db.migrate([
-      "CREATE TABLE bookings (id TEXT PRIMARY KEY, name TEXT, phone TEXT, status TEXT)",
+      "CREATE TABLE bookings (id TEXT PRIMARY KEY, name TEXT, contact TEXT, status TEXT)",
     ]);
 
     const bookingId = await ctx.step.do("save-booking", async () => {
       await ctx.db.query(
-        "INSERT INTO bookings (id, name, phone, status) VALUES (?, ?, ?, 'PENDING')",
-        [ctx.runId, input.customerName, input.phone],
+        "INSERT INTO bookings (id, name, contact, status) VALUES (?, ?, ?, 'PENDING')",
+        [ctx.runId, input.customerName, input.contact],
       );
       return ctx.runId;
     });
@@ -46,7 +46,7 @@ export default defineActuator({
     const payUrl = await ctx.step.do("send-link", async () => {
       const bill = await ctx.payment.createBill({ amount: config.depositAmountRM, referenceId: bookingId });
       await ctx.messaging.send(
-        input.phone,
+        input.contact,
         `Hi ${input.customerName}, confirm your ${config.businessName} booking with a RM${config.depositAmountRM} deposit: ${bill.url}`,
       );
       return bill.url;
@@ -57,7 +57,7 @@ export default defineActuator({
       timeout: config.reminderDelay,
     });
     if (payment?.status !== "paid") {
-      await ctx.step.do("remind", () => ctx.messaging.send(input.phone, `Reminder: ${payUrl}`));
+      await ctx.step.do("remind", () => ctx.messaging.send(input.contact, `Reminder: ${payUrl}`));
       return { status: "REMINDER_SENT", bookingId };
     }
 
@@ -75,7 +75,9 @@ export default defineActuator({
 
 `ConfigSchema` is what the operator sets once: the business name, the deposit and the reminder delay. Every field has a default, so the actuator runs with an empty configuration. Locally, configuration comes from `actuate.config.json`; on the platform the dashboard renders this schema as a form.
 
-`InputSchema` is the payload of one run. It arrives by API, webhook, cron or MCP tool call, and Actuate validates it before any of your code runs, so `run` never sees a malformed phone number.
+`InputSchema` is the payload of one run. It arrives by API, webhook, cron or MCP tool call, and Actuate validates it before any of your code runs, so `run` never sees a booking with no contact or a malformed time. `contact` is whatever your messaging provider sends to: a phone number for WhatsApp, a chat ID for Telegram. The [deposit-reminder template](/docs/guides/templates/) uses the same field names.
+
+`datetime({ offset: true })` accepts a time with a UTC offset, such as `2030-06-20T10:00:00+08:00`, as well as one in UTC ending in `Z`. A plain `datetime()` accepts only the `Z` form, so a time written for Kuala Lumpur would be refused.
 
 ### Capabilities
 
@@ -100,13 +102,24 @@ Two details matter here:
 
 While it waits, nothing runs and nothing is billed. If the event does not arrive within `reminderDelay`, `waitForEvent` resolves to `null` and the run sends a reminder instead.
 
-Check the status, not just that an event arrived. The payload is a [`PaymentEvent`](/docs/concepts/capabilities/#payment), and a failed card attempt or an expired bill arrives on the same key with `status` `"failed"` or `"expired"`. That is why the actuator confirms the booking only when `payment?.status === "paid"`, and anything else gets the reminder. The [deposit-reminder template](/docs/guides/templates/) goes further. It waits again after the reminder and releases the slot if the deposit never comes.
+Check the status, not just that an event arrived. The payload is a [`PaymentEvent`](/docs/concepts/capabilities/#payment), and a failed card attempt or an expired bill arrives on the same key with `status` `"failed"` or `"expired"`. That is why the actuator confirms the booking only when `payment?.status === "paid"`, and anything else gets the reminder. The [deposit-reminder template](/docs/guides/templates/) goes further. It refuses an appointment that is already in the past, waits again after the reminder, and releases the slot if the deposit never comes.
 
 The return value is the run's output, stored with the run record and returned to API and MCP callers.
 
 ## Try it locally
 
-Start from a fresh project (`npm create actuate deposit-bot`), save the file as its `actuator.ts`, and run `npx actuate dev`. Locally, the terminal shows messages, and the payment provider is a fake whose bill URL points back at your actuator.
+Start from a fresh project:
+
+```bash
+npm create actuate deposit-bot
+cd deposit-bot
+npm install
+rm actuator.test.ts
+```
+
+Replace the project's `actuator.ts` with the file above, then run `npx actuate dev`. Remove `actuator.test.ts` as shown, or rewrite it for this actuator: it is the `hello` starter's test, which checks a `greetings` table this actuator doesn't have, so `npx actuate test` would fail. Locally, the terminal shows messages, and the payment provider is a fake whose bill URL points back at your actuator.
+
+To skip the typing, start from the finished template instead, which comes with its own tests: `npm create actuate deposit-bot -- --template deposit-reminder`. It is a fuller version of this actuator, with a few more steps.
 
 :::note
 If you reuse the Quickstart project instead, stop `actuate dev` and delete its `.actuate/state` folder first. Its database already applied migration 0 (`CREATE TABLE greetings`), and [Actuate tracks migrations by index](/docs/concepts/database/#migrations), so `CREATE TABLE bookings` would never run and the first run would fail with `no such table: bookings`. Runs still waiting from the old code would also replay against the new file and fail.
@@ -114,7 +127,7 @@ If you reuse the Quickstart project instead, stop `actuate dev` and delete its `
 
 ```bash
 curl -X POST localhost:8787/run -H 'content-type: application/json' \
-  -d '{"customerName":"Aina","phone":"+60123456789","appointmentIso":"2026-11-05T09:00:00Z"}'
+  -d '{"customerName":"Aina","contact":"+60123456789","appointmentIso":"2030-06-20T10:00:00+08:00"}'
 ```
 
 The terminal prints the message with a link like `http://localhost:8787/events/payment.run_...`. Open it in a browser, or post the event yourself:
@@ -124,13 +137,13 @@ curl -X POST localhost:8787/events/payment.<runId> -H 'content-type: application
 curl localhost:8787/runs/<runId>
 ```
 
-With `@actuate/cli` 0.3 or later, `npx actuate event payment.<runId> '{"status":"paid"}' --local` does the same, and `npx actuate logs <runId> --local` shows where the run got to.
+`npx actuate event payment.<runId> '{"status":"paid"}' --local` does the same, and `npx actuate logs <runId> --local` shows where the run got to. The payload matters: an event with an empty payload (`'{}'`) is not a payment, so the run would send the reminder instead.
 
 The run is `COMPLETED` with output `{ "status": "CONFIRMED", ... }`, and `curl localhost:8787/tables/bookings` shows the row. To test the reminder path, set `{"reminderDelay": "30 minutes"}` in `actuate.config.json`, restart `actuate dev` (it reads the configuration at startup), start a run and don't pay.
 
 ## Deploying it
 
-`actuate deploy` works as in the [Quickstart](/docs/getting-started/quickstart/#6-deploy), with two differences. This actuator declares `payment`, so it needs the Maker plan, and the free Sandbox refuses it with `402` (the Sandbox can send messages, but has no payment providers). It also needs providers. Set your payment and messaging credentials under Providers in the dashboard's Settings before you deploy, or the platform refuses the deploy. `actuate deploy` checks both before it uploads, and stops without using a deploy.
+`actuate deploy` works as in the [Quickstart](/docs/getting-started/quickstart/#6-deploy), with two differences. This actuator declares `payment`, so it needs the Maker plan, and the free Sandbox refuses it with `402` (the Sandbox can send messages, but has no payment providers). It also needs providers. Set your payment and messaging credentials under Providers in the dashboard's Settings before you deploy, or the platform refuses the deploy. `actuate deploy` checks both before it uploads anything and stops there, which uses no deploy. An upload that the platform itself refuses would count: see the [deploy budget](/docs/reference/limits/#deploy-budget).
 
 ## Next
 
