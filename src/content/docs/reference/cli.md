@@ -17,7 +17,7 @@ Outside a project that has `@actuate/cli` installed, don't run a bare `npx actua
 actuate init [dir] [--template <name>] [--ref <git-ref>]       Create a project, with an example test
 actuate doctor [file] [--offline] [--plan <plan>] [--json]     Check Node, the project, providers and login
 
-actuate dev [file] [--port 8787] [--plan <plan>] [--offline] [--no-guards]
+actuate dev [file] [--port 8787] [--plan <plan>] [--offline] [--no-guards] [--verbose]
                                                                Run locally on workerd, with the platform's guards
 actuate test [files...] [--watch] [--grep <pattern>] [--plan <plan>] [--offline] [--no-checks] [--pass-with-no-tests]
                                                                Run the project's tests
@@ -51,7 +51,7 @@ Exit codes are the same for every command:
 | --- | --- |
 | `0` | Success |
 | `1` | The command ran and failed: `check` found errors, a test failed, a deploy was stopped or refused, a run ended `FAILED`, or the API or `actuate dev` answered with an error |
-| `2` | Wrong usage: an unknown command or option, an argument that isn't valid JSON, an unknown `--plan`, a missing argument. An unknown command suggests the closest one: ``Did you mean `actuate deploy`?`` |
+| `2` | Wrong usage: an unknown command or option, an argument that isn't valid JSON, an unknown `--plan`, a missing argument. An unknown command suggests the closest one: ``Did you mean `npx actuate deploy`?`` |
 
 ## actuate init
 
@@ -104,12 +104,12 @@ Checks, in one go, what commonly stops `dev`, `test` or `deploy`, and says how t
 ✓ No replay-safety problems
 ✓ actuator.ts loads: actuator "reminders"
 · Not logged in: fine for dev and test; deploy needs it.
-    → actuate login
+    → npx actuate login
 ✗ 3 deploy check(s) fail: http-allow, input-regex, config. Checked for the Sandbox plan (the default: not logged in).
-    → Run `actuate check --platform` to see them.
+    → Run `npx actuate check --platform` to see them.
 · messaging: none in .dev.vars; actuate dev uses a local stand-in (messages print to the console).
 ! No tests.
-    → Add actuator.test.ts (`actuate test` prints an example).
+    → Add actuator.test.ts (`npx actuate test` prints an example).
 
 1 problem(s) to fix, 1 warning(s).
 ```
@@ -119,7 +119,7 @@ Checks, in one go, what commonly stops `dev`, `test` or `deploy`, and says how t
 ## actuate dev
 
 ```bash
-actuate dev [file] [--port 8787] [--plan <plan>] [--offline] [--no-guards]
+actuate dev [file] [--port 8787] [--plan <plan>] [--offline] [--no-guards] [--verbose]
 ```
 
 Runs the actuator locally on `workerd` (through wrangler) with the same step engine, a real SQLite-backed Durable Object and real alarms.
@@ -132,14 +132,23 @@ Runs the actuator locally on `workerd` (through wrangler) with the same step eng
   ```
 
   When no plan was chosen, the plan's own rules are [warnings](#which-plan-applies). The [`config-secret`](#the-deploy-checks) warning is printed the same way, for the committed `actuate.config.json` only.
-- When the actuator declares a capability the plan lacks and you chose the plan, warns at startup instead:
+- When the actuator declares a capability the plan lacks, says so in the banner it prints when ready, under `Platform guards:`. On the default plan (nothing chosen), the capability still works locally and the warning says what a deploy would do:
+
+  ```text
+  ⚠  The Sandbox plan cannot use payment. Upgrade to Maker for payment providers.
+     ctx.payment still works here, because the Sandbox plan is only the default (not logged in), but the platform will refuse to deploy this actuator on it.
+     Develop for your plan: npx actuate dev --plan maker, or npx actuate login.
+  ```
+
+  When you chose the plan, the capability is refused locally too:
 
   ```text
   ⚠  The Sandbox plan (from --plan) has no payment: the platform will refuse to deploy this actuator.
      With the guards on, calls on ctx.payment fail here too, with the platform's message.
      Develop for another plan with --plan maker.
   ```
-- Bundles the file and rebuilds on every save.
+- Bundles the file and rebuilds on every save, printing `✓ actuator built` each time.
+- Leaves Wrangler's banner, and the notes about Wrangler's own tooling, out of the output. `--verbose` shows Wrangler's output as it is, with its interactive keys.
 - Serves the [runtime HTTP API](/docs/reference/runtime-http/) at `http://localhost:<port>`.
 - Applies the hosted platform's guards for your plan. See [guards](#guards-in-actuate-dev) below.
 - Adds what each run read and wrote to its run record. See [rows](#rows-in-actuate-dev) below.
@@ -161,14 +170,20 @@ When it is ready it prints what to do next:
   Runs and rows:   npx actuate logs [runId] --local
   Post an event:   npx actuate event <key> '{}' --local
   Tables:          curl localhost:8787/tables
-  Platform guards: on, for the Sandbox plan (the default: not logged in). --no-guards turns them off. Pass --plan maker or agency, or run `actuate login`, to use your plan.
-  Providers not set in .dev.vars print to this console (see `actuate providers`).
+  Platform guards: on, for the Sandbox plan (the default: not logged in). --no-guards turns them off. Pass --plan maker or agency, or run `npx actuate login`, to use your plan.
+  Providers not set in .dev.vars print to this console (see `npx actuate providers`).
 ```
 
 When `.dev.vars` sets `ACTUATE_CONFIG`, a line before the last says where the configuration came from:
 
 ```text
   Config:          actuate.config.json, with ACTUATE_CONFIG in .dev.vars merged over it
+```
+
+When the project has a `.env` or `.dev.vars`, another line names the files the variables came from:
+
+```text
+  Variables:       from .dev.vars, passed to the worker as secrets
 ```
 
 `actuate dev` reads configuration and environment files at startup, so restart it after changing them.
@@ -262,7 +277,7 @@ Runs the project's tests, with no setup. Requires `@actuate/cli` 0.3 or later.
 - **Node.js before 22.13.** `actuate test` adds the flag `node:sqlite` needs there.
 
 ```text
-Platform guards: Sandbox plan (the default: not logged in), unless a test passes testActuator(actuator, { plan }). Pass --plan maker or agency, or run `actuate login`, to use your plan.
+Platform guards: Sandbox plan (the default: not logged in), unless a test passes testActuator(actuator, { plan }). Pass --plan maker or agency, or run `npx actuate login`, to use your plan.
 ✔ greets, sleeps, then follows up (22.038606ms)
 ✔ refuses an empty name before any code runs (2.950972ms)
 ℹ tests 2
@@ -274,7 +289,7 @@ Platform guards: Sandbox plan (the default: not logged in), unless a test passes
 ℹ todo 0
 ℹ duration_ms 311.219531
 
-Deploy checks for actuator.ts, Sandbox plan (the default: not logged in): 0 error(s), 1 warning(s). They don't fail the tests; `actuate check --platform` has the details.
+Deploy checks for actuator.ts, Sandbox plan (the default: not logged in): 0 error(s), 1 warning(s). They don't fail the tests; `npx actuate check --platform` has the details.
   warn   The Sandbox plan cannot use payment. Upgrade to Maker for payment providers. That is only the default plan here: log in or pass --plan to check against yours.  (plan-capability)
 ```
 
@@ -316,7 +331,7 @@ actuate.config.json:1:1  warn   actuate.config.json sets the secret field apiKey
 
 ### The deploy checks
 
-`--platform` also bundles the actuator and runs the hosted platform's deploy checks on it, locally. Every deploy attempt counts against your plan's [deploy budget](/docs/reference/limits/#plans), including attempts the platform refuses, so this is how you find out without spending one. Requires `@actuate/cli` 0.3 or later.
+`--platform` also bundles the actuator and runs the hosted platform's deploy checks on it, locally. Every deploy that reaches the platform counts against your plan's [deploy budget](/docs/reference/limits/#deploy-budget), including one the platform refuses, so this is how you find out without spending one. Requires `@actuate/cli` 0.3 or later.
 
 | Rule | Checks | Needs |
 | --- | --- | --- |
@@ -342,7 +357,7 @@ With `--plan sandbox`:
 ```text
 ✓ No replay-safety problems found
 Bundled reminders: 283.2 KiB, sha256 bb42f71f8506
-Deploy checks for the Sandbox plan (from --plan). The provider, actuator-count and deploy-budget checks need a login (`actuate login`).
+Deploy checks for the Sandbox plan (from --plan). The provider, actuator-count and deploy-budget checks need a login (`npx actuate login`).
   error  Cron "*/5 * * * *" fires more often than every 60 min. The Sandbox plan allows 3 schedules, at least 60 min apart.  (cron)
   warn   Every cron run starts with the input {}, which the input schema rejects, so every firing fails. Make the fields optional or give them defaults.  (cron-input)
   error  http.allow entry "10.0.0.1": IP addresses are not allowed.  (http-allow)
@@ -366,7 +381,7 @@ Deploys the actuator to Actuate. It needs [`actuate login`](#actuate-login) or `
 1. Runs `actuate check` and stops if there are errors.
 2. Bundles the file into a single ES module, with the SDK and Zod included, and hashes it. It minifies whitespace and syntax but keeps names, so stack traces stay readable, and it leaves out Zod's non-English locales.
 3. Reads the actuator's metadata: name, description, capabilities, `http.allow`, cron schedules, hints, `idempotencyKey` when you declare it, and the input, config and output schemas as JSON Schema.
-4. Runs the [deploy checks](#the-deploy-checks), including the ones that need your account, and stops if any fails. A refused deploy would still count against your deploy budget. `--force` deploys anyway.
+4. Runs the [deploy checks](#the-deploy-checks), including the ones that need your account, and stops if any fails. Nothing has been uploaded at that point, so no deploy is used; an upload the platform refuses would count against your [deploy budget](/docs/reference/limits/#deploy-budget). `--force` deploys anyway.
 5. If the deployed version already runs exactly this code, it uploads nothing and uses no deploy. It updates the configuration when `actuate.config.json` differs from the deployed one, and otherwise does nothing. It leaves secret fields out of that comparison, because the platform shows them as `null`. It sends a file that leaves every secret field out only when something else changed, and the platform keeps the stored secrets. It always sends a file that mentions a secret field at all (a value, `null`, or `""` or `[]` to clear it). See [keys and tokens](/docs/concepts/capabilities/#keys-and-tokens) for how the platform merges it. `--force` deploys anyway.
 6. Uploads the bundle with `actuate.config.json` as the configuration, unless you pass `--no-config`.
 7. Prints the version number, the actuator's webhook, MCP, OpenAPI and dashboard URLs, any warnings from the platform, and, when your account reports it, the deploys you have used this month.
@@ -462,14 +477,14 @@ run_01a1a2e8442f42a93c45c688b5b1  WAITING  api  2026-11-03T19:34:53.231Z
 Next
   sleeps until 2026-11-03T19:35:03.244Z (step "sleep#1")
 
-Logs: actuate logs run_01a1a2e8442f42a93c45c688b5b1 --local
+Logs: npx actuate logs run_01a1a2e8442f42a93c45c688b5b1 --local
 ```
 
 A run waiting for a person or an event says what to run next:
 
 ```text
 Next
-  actuate approve run_01a1a2e8d98593acc562658db50c --step manager-ok --local    (or: actuate reject ...)
+  npx actuate approve run_01a1a2e8d98593acc562658db50c --step manager-ok --local    (or: npx actuate reject ...)
 ```
 
 - `--json` prints the run record as `POST /run` returned it instead (`runId`, `status`, `output`, `error`, `passes`, and `usage` under `actuate dev`), whatever its status. For its steps and logs, use `actuate logs <runId> --json`. Before `@actuate/cli` 0.3, `actuate run` printed the record by default; scripts that read its output need `--json` now.
@@ -532,7 +547,7 @@ Posts an event with the JSON payload (default `{}`). Every step waiting for `key
 ```text
 ✓ order.shipped.A-1002: resumed run_01a1a2e8db32732cfbbb0eefb6e5
 
-See where it got to: actuate logs run_01a1a2e8db32732cfbbb0eefb6e5 --local
+See where it got to: npx actuate logs run_01a1a2e8db32732cfbbb0eefb6e5 --local
 ```
 
 ```text

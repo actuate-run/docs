@@ -3,7 +3,7 @@ title: Quickstart
 description: Create an actuator, run it locally, watch it sleep and wake, and deploy it.
 ---
 
-You need Node.js 22 or later. This takes five minutes, and you don't need an account until the last step.
+You need Node.js 22.13 or later. This takes five minutes, and you don't need an account until the last step.
 
 ## 1. Create a project
 
@@ -25,8 +25,6 @@ my-bot/
 ├─ tsconfig.json
 └─ .gitignore
 ```
-
-`actuator.test.ts`, `AGENTS.md` and the `test` and `check` scripts come with `@actuate/cli` 0.3 and later.
 
 `actuator.ts` greets someone, sleeps, then follows up:
 
@@ -70,7 +68,7 @@ export default defineActuator({
 });
 ```
 
-To start from a template instead, pass its name: `npm create actuate my-bot -- --template deposit-reminder`. See [Templates](/docs/guides/templates/).
+To start from a template instead, pass its name after `--`: `npm create actuate my-bot -- --template deposit-reminder`. The `--` matters: without it, npm keeps `--template` for itself. `deposit-reminder`, `refund-order` and `support-escalation` take payments, so deploying them needs the Maker plan; the other eight templates deploy on the free Sandbox, and all of them run locally without an account. See [Templates](/docs/guides/templates/).
 
 ## 2. Run it locally
 
@@ -78,7 +76,7 @@ To start from a template instead, pass its name: `npm create actuate my-bot -- -
 npx actuate dev
 ```
 
-`actuate dev` lints the file, bundles it, and runs it on a local `workerd` with a real SQLite-backed Durable Object at `http://localhost:8787`. It rebuilds when you save. It prints messages and payment links to the terminal instead of sending them. It also applies the hosted platform's [guards](/docs/reference/cli/#guards-in-actuate-dev) for your plan (the free Sandbox until you log in), so code that would fail once deployed fails here first.
+`actuate dev` lints the file, bundles it, and runs it on a local `workerd` with a real SQLite-backed Durable Object at `http://localhost:8787`. It rebuilds when you save. It prints messages and payment links to the terminal instead of sending them. It also applies the hosted platform's [guards](/docs/reference/cli/#guards-in-actuate-dev) for your plan (the free Sandbox until you log in), so code that would fail once deployed fails here first. One exception: until you log in or pass `--plan`, the Sandbox is only assumed, so an actuator that takes payments or calls an LLM still runs locally. `actuate dev` warns at startup that the Sandbox would refuse to deploy it.
 
 ## 3. Start a run
 
@@ -100,7 +98,7 @@ run_01a1a2e8442f42a93c45c688b5b1  WAITING  api  2026-11-03T19:34:53.231Z
 Next
   sleeps until 2026-11-03T19:35:03.244Z (step "sleep#1")
 
-Logs: actuate logs run_01a1a2e8442f42a93c45c688b5b1 --local
+Logs: npx actuate logs run_01a1a2e8442f42a93c45c688b5b1 --local
 ```
 
 `WAITING` means the run reached `ctx.step.sleep` and hibernated. The `dev` terminal shows `Hello, Aina!`. The second line is what the run has cost so far: one pass, and the rows it wrote and read in its SQLite database, journal included. Add `--json` for the run record, as the [runtime HTTP API](/docs/reference/runtime-http/#the-run-record) returns it.
@@ -148,7 +146,7 @@ npx actuate test
 ```
 
 ```text
-Platform guards: Sandbox plan (the default: not logged in), unless a test passes testActuator(actuator, { plan }). Pass --plan maker or agency, or run `actuate login`, to use your plan.
+Platform guards: Sandbox plan (the default: not logged in), unless a test passes testActuator(actuator, { plan }). Pass --plan maker or agency, or run `npx actuate login`, to use your plan.
 ✔ greets, sleeps, then follows up (22.038606ms)
 ✔ refuses an empty name before any code runs (2.950972ms)
 ℹ tests 2
@@ -184,7 +182,7 @@ npx actuate deploy
 
 New tokens are **Agent** tokens by default, which can only start and read runs; choose **Full** for the CLI. `actuate login` checks the token and refuses an Agent token.
 
-Before it uploads anything, `deploy` runs [`actuate check`](/docs/reference/cli/#actuate-check) and the platform's [deploy checks](/docs/reference/cli/#the-deploy-checks) for your plan, and stops on errors, because a refused deploy would still count against your monthly deploy budget. Then it bundles `actuator.ts`, sends `actuate.config.json` as the configuration, and prints the actuator's webhook, MCP, OpenAPI and dashboard URLs. To see what a deploy would send, and run the checks without deploying, use `npx actuate deploy --dry-run`. If something doesn't work, `npx actuate doctor` checks Node, the project, providers and your login.
+Before it uploads anything, `deploy` runs [`actuate check`](/docs/reference/cli/#actuate-check) and the platform's [deploy checks](/docs/reference/cli/#the-deploy-checks) for your plan, and stops on errors. Nothing is uploaded then, so no deploy is used; an upload the platform refuses would count against your [deploy budget](/docs/reference/limits/#deploy-budget). Then it bundles `actuator.ts`, sends `actuate.config.json` as the configuration, and prints the actuator's webhook, MCP, OpenAPI and dashboard URLs. To see what a deploy would send, and run the checks without deploying, use `npx actuate deploy --dry-run`. If something doesn't work, `npx actuate doctor` checks Node, the project, providers and your login.
 
 The free Sandbox plan deploys this `hello` actuator as it is. It also deploys actuators that declare `messaging`, sent through a Telegram bot or a custom webhook, up to 50 messages a day. Actuators that declare `payment` or `llm` need the Maker plan; on Sandbox, the deploy checks stop them with `The Sandbox plan cannot use payment. Upgrade to Maker for payment providers.`
 

@@ -186,7 +186,7 @@ This makes version 6's code, metadata and cron schedules current again as a **ne
 | `404` | No such actuator or version |
 | `409` | The version is already current; a provider that version needs isn't configured; the current config doesn't fit (the response has `issues`); or another deploy landed at the same moment |
 | `422` | The version no longer passes the deploy checks (cron schedules, `http.allow`, input patterns) |
-| `429` | The plan's deploy attempts per day (UTC) or per month are used up. Failed deploys count; a rollback counts once it passes its checks |
+| `429` | The plan's deploy attempts per day (UTC) or per month are used up. Failed deploys count; a rollback counts once it passes its checks. See the [deploy budget](/docs/reference/limits/#deploy-budget) |
 
 ## Deleting an actuator
 
