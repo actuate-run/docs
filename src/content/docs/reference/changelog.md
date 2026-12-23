@@ -173,6 +173,13 @@ Committed secrets.
 
 These notes cover the hosted platform itself: the gateway, the MCP server, the dashboard and the plans. The sections follow when the changes were merged into the platform, which is before they reach actuate.run: that happens when the platform is next deployed. The platform runs the package version it was last updated to, so a new SDK feature works there only once the platform updates to that version.
 
+### Not merged yet
+
+- [Let an agent build actuators](/docs/guides/build-with-an-agent/): a new MCP endpoint, `https://api.actuate.run/build/mcp`, where an agent writes an actuator from a conversation and proposes it. You review the code, what it can reach and what changed, and approve it in the dashboard. The agent can't deploy.
+- [`actuate login`](/docs/reference/cli/#actuate-login) can sign in through the dashboard (with `@actuate/cli` 0.8).
+- The API answers malformed input with `400` and what is wrong with it, instead of `500`. Some routes used to ignore a body that wasn't valid JSON, so an approval could lose its note, a token its limits, and an event could arrive empty: those are refused too. `limit` and `offset` must be whole numbers, and `status` one of the run statuses. The key in an event's URL is decoded once, so it can contain a percent sign.
+- The approvals page works on a phone, and **Start run** fills in example input that passes the actuator's schema where it can.
+
 ### Merged 5 December 2026, with 0.7.0
 
 - `actuate_get_run` and the gateway's run read (`GET /a/<id>/runs/<runId>`) return a run only to the agent token or signed-in app that started it; any other run ID answers `NOT_FOUND`. Full tokens still read any run. Before, an agent token that held another agent's run ID could read that run. A call that a shared [key](/docs/concepts/mcp-and-openapi/#key-fields) answers with another agent's run still returns that run's status and result, but the caller can't poll it afterwards.

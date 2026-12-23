@@ -207,6 +207,17 @@ Its webhook, MCP, OpenAPI and run URLs stop working. For up to 30 seconds after 
 
 An unknown actuator returns `404`. To stop an actuator without losing anything, pause it instead (the dashboard's Settings tab for the actuator). The dashboard also has **Delete actuator** on that tab: it lists what will be lost and asks for the actuator's name before it deletes.
 
+## Proposed deploys
+
+Deploys an agent proposed through the [builder](/docs/guides/build-with-an-agent/). These routes take a full token or a dashboard session; the builder's own connections get `401`.
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| `GET` | `/v1/deploys` | The latest 50, newest first: `id`, `actuator`, `status` (`PENDING`, `DEPLOYING`, `DEPLOYED`, `REJECTED`, `REPLACED`, `EXPIRED`), `summary`, `proposedBy`, times, and who decided |
+| `GET` | `/v1/deploys/:id` | One, with its `source`, `codeHash`, `reach` (capabilities, hosts, schedule), `steps`, and the `current` version it would replace, or `null` |
+| `POST` | `/v1/deploys/:id/approve` | Deploys it. Body: `codeHash` and `currentVersion` (a number, or `null` for a new actuator) as you read them from the route above, and optionally `note`. `409` when either has changed or the deploy is no longer pending |
+| `POST` | `/v1/deploys/:id/reject` | Rejects it, with an optional `note` the agent can read |
+
 ## Configuration
 
 These routes are under `https://api.actuate.run/v1`, and need a full token.

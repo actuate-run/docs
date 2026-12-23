@@ -3,7 +3,7 @@ title: Connect your agent
 description: Add a deployed actuator to Claude, ChatGPT, Cursor, Claude Code or your own agent as an MCP tool, by signing in or with an agent token.
 ---
 
-Every deployed actuator is an MCP tool. So is one running under `actuate dev`, at `http://localhost:8787/mcp` with no account or token, which is the quickest way to try yours with an agent (see [MCP on the runtime](/docs/reference/runtime-http/#mcp)). This page is about the hosted endpoint.
+Every deployed actuator is an MCP tool. So is one running under `actuate dev`, at `http://localhost:8787/mcp` with no account or token, which is the quickest way to try yours with an agent (see [MCP on the runtime](/docs/reference/runtime-http/#mcp)). This page is about the hosted endpoint. To have an agent write actuators rather than call them, see [Let an agent build actuators](/docs/guides/build-with-an-agent/).
 
 The tool comes from the actuator. Its `name` is the tool name, its `description` is what the model reads, and its `InputSchema` is the argument schema. The gateway rejects arguments that don't fit the schema before any of your code runs.
 
