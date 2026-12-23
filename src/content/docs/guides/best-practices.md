@@ -104,7 +104,7 @@ Both belong inside a `ctx.step.do`, like every write.
 
 ### Batch work, but give each side effect its own step
 
-One step for a batch of database work or computation is cheaper than one step per item. Side effects outside your database are different. If a step sends ten messages and fails on the sixth, the retry runs the whole step again and the first five are sent twice. Steps are what make a side effect happen once, so give each message, charge or refund its own step:
+One step for a batch of database work or computation is cheaper than one step per item. Side effects outside your database are different. If a step sends ten messages and fails on the sixth, the retry runs the whole step again and the first five are sent twice. A finished step never runs again, so give each message, charge or refund its own step:
 
 ```ts
 // Don't: a retry resends every message.
@@ -112,19 +112,19 @@ await ctx.step.do("notify-all", async () => {
   for (const c of customers) await ctx.messaging.send(c.phone, text);
 });
 
-// Do: each message is sent once, even when a later one fails.
+// Do: a message that was sent is not sent again when a later one fails.
 for (const c of customers) {
   await ctx.step.do(`notify-${c.id}`, () => ctx.messaging.send(c.phone, text));
 }
 ```
 
-The trade-off is one journal row per item. That is the price of exactly-once, and it is worth paying for anything a customer sees or that moves money. For database writes, make the batch safe to repeat instead (one statement, or natural keys with `ON CONFLICT`), and keep it in one step.
+The trade-off is one journal row per item. That is the price of not repeating finished work, and it is worth paying for anything a customer sees or that moves money. For database writes, make the batch safe to repeat instead (one statement, or natural keys with `ON CONFLICT`), and keep it in one step.
 
 Inside a step, `send`, `createBill` and `refund` get an [idempotency key](/docs/concepts/steps-and-replay/#keys-on-provider-calls) for each call automatically. It covers the case where the provider acted but the step was interrupted before its result was stored, at the providers that deduplicate (Stripe, Resend, and Discord with a bot token for a few minutes). Pass your own key only when calls in different steps or runs should count as one.
 
 ### Wait for events instead of polling
 
-A sleep loop that checks for something costs a pass and several rows written on every round, and each pass reloads a journal that keeps growing. In a local test, ten rounds of "check, then sleep" took 10 passes and wrote more than 70 rows. An event wait takes 2 passes and about 10 rows, however long it waits.
+A sleep loop that checks for something costs a pass and several rows written on every round, and each pass reloads a journal that keeps growing. In a local test, ten rounds of "check, then sleep" took 11 passes and wrote about 45 rows. An event wait takes 2 passes and about 10 rows, however long it waits.
 
 ```ts
 // Don't: up to 48 passes and hundreds of rows written for one payment.
@@ -234,7 +234,8 @@ export default defineActuator({
     if (due.length === 0) return { sent: 0 };
 
     for (const r of due) {
-      // One step per message, marked sent in the same step, so a failed run never resends it.
+      // One step per message, marked sent in the same step, so later runs skip it.
+      // Only a step cut off between the two can send twice.
       await ctx.step.do(`send-${r.id}`, async () => {
         await ctx.messaging.send(r.phone, "Your appointment is tomorrow.");
         await ctx.db.query("UPDATE reminders SET sent_at = ? WHERE id = ?", [Date.now(), r.id]);
@@ -332,12 +333,16 @@ Use the CLI for a quick loop by hand, and `actuate test` with `@actuate/cli/test
    - `Date.now()`, `new Date()` with no arguments, `Math.random()`, `crypto.randomUUID()` and `performance.now()` (error)
    - `ctx.db.commitWithStep()` (error)
    - `ctx.db.query`, `ctx.db.first` or `` ctx.db.sql`...` `` whose SQL literal starts with `INSERT`, `UPDATE`, `DELETE` or `REPLACE`, and such statements in a `ctx.db.batch([...])` (warning)
+   - `ctx.notifyOwner()` (error)
+   - `ctx.step.do` started together with another step in `Promise.all` (error; a warning for `Promise.all(items.map(...))`)
+
+   It also flags `ctx.payment.createBill` without a `currency`, in a step or not (error).
 
    It exits with status 1 on errors. Until you log in or pass `--plan`, it checks against the Sandbox and reports the plan's own rules (capabilities, cron limits) as warnings. The linter only reads the `run` function in one file. It doesn't follow calls into helpers, and it only sees SQL written as a literal. See [actuate check](/docs/reference/cli/#actuate-check).
 2. **`npx actuate dev`** runs the actuator on a local `workerd` with the same step engine and the platform's guards, at `http://localhost:8787`. Messages and approval links print in the terminal, and payments go to a fake provider.
 3. **`npx actuate run '{"name":"Aina"}' --local`** starts a run and prints where it got to after its first pass: its status, passes, the rows it wrote and read, its steps, and the command that moves it on if it waits. `--json` prints the run record instead.
 4. **`npx actuate logs --local`** lists recent runs with their passes and rows, and **`npx actuate logs <runId> --local`** prints one run's steps, log lines, rows and error.
-5. Drive the waits. Post an event with `npx actuate event <key> '{}' --local`, decide an approval with `npx actuate approve <runId> --local` (or `reject`), answer a question with `npx actuate answer <runId> "<text>" --local`, or open an approval link from the terminal. Fire a schedule with `curl 'localhost:8787/__scheduled?cron=<expression>'`.
+5. Drive the waits. Post an event with `npx actuate event <key> '{}' --local`, decide an approval with `npx actuate approve <runId> --local` (or `reject`), answer a question with `npx actuate answer <runId> "<text>" --local`, or open an approval link from the terminal. Fire a schedule with `curl 'localhost:8787/cdn-cgi/handler/scheduled?cron=<expression>'`.
 6. **`npx actuate deploy --dry-run`** runs `check` and the deploy checks, prints `Bundled <name>: <size> KiB, sha256 <hash>` and each problem, and then the metadata a deploy would send: name, description, capabilities, optional capabilities, `httpAllow`, cron schedules, hints, and the input, config and output schemas as JSON Schema. It exits with status 1 when a check fails. It needs no login (when you are logged in, it also runs the checks that need your account), uploads nothing and doesn't count as a deploy.
 
 `actuate dev` applies the platform's per-pass guards, the 1 MiB limit on step results, the SQL the platform refuses, and your plan's longest wait and passes per run, with the platform's messages. `--no-guards` turns them off. It doesn't apply the 50 ms CPU limit or the monthly budgets, so heavy computation in one pass can still be cut short once deployed. See [guards in actuate dev](/docs/reference/cli/#guards-in-actuate-dev).
@@ -488,7 +493,7 @@ test("passes actuate check", () => {
 In tests, `t.usage(runId)` returns a run's passes, statements, and rows read and written, journal included, counted the way Durable Objects bill them. Pin them with an assertion, as in the test above, so a change that makes a run cost more fails the test. How exact they are:
 
 - **Rows written** match Cloudflare's count: rows inserted, updated or deleted, in your tables and in the journal, plus the index entries written. The first run on a fresh database also counts your migrations. A run of the `hello` starter writes 16 rows under `actuate test`, and 16 under `actuate dev`.
-- **Rows read** are exact for full table scans. A `SCAN <table>` counts the whole table, as Cloudflare does, even when a `LIMIT` stops it early. For an index search, the count is the rows the statement returned or changed, which is lower than Cloudflare's when the search visits rows that a further condition drops or that feed an aggregate. The `hello` run reads 13 rows under `actuate test` and 20 under `actuate dev`. Full scans are what use up a rows-read budget, and those are counted in full.
+- **Rows read** are exact for full table scans. A `SCAN <table>` counts the whole table, as Cloudflare does, even when a `LIMIT` stops it early. For an index search, the count is the rows the statement returned or changed, which is lower than Cloudflare's when the search visits rows that a further condition drops or that feed an aggregate. The `hello` run reads 12 rows under `actuate test` and 20 under `actuate dev`. Full scans are what use up a rows-read budget, and those are counted in full.
 - **Passes** are exact.
 
 For Cloudflare's own count, run the actuator under `actuate dev`. `actuate run --local` and `actuate logs --local` show the rows each run wrote and read, from the `workerd` counters the platform bills with.

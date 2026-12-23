@@ -22,7 +22,7 @@ Every kind in this table is on until you turn it off. One more, [run completed](
 Details:
 
 - **Pausing an actuator yourself** sends no `paused` alert. If it has cron schedules, you get one `cron_missed` alert for the skipped schedules per pause, not one per firing. Resuming starts the count again.
-- **A spent monthly budget** (runs, passes, rows written or read, HTTP requests, or total storage) is emailed once a month, whatever your settings say, because new runs are refused and waiting runs pause until the month resets. On the Sandbox, when only runs are used up, runs your schedules start keep starting and running while the month's [scheduled runs](/docs/concepts/triggers/#cron) last. With a messaging channel set and `paused` on, it goes there too. Schedules refused for the budget don't also send `cron_missed`.
+- **A spent monthly budget** (runs, passes, rows written or read, or HTTP requests) is emailed once a month, whatever your settings say, because new runs are refused and waiting runs pause until the month resets. Going over your plan's total storage has its own email, once a month: new runs are refused until you delete data, which the new month doesn't change, and runs already waiting carry on. On the Sandbox, when only runs are used up, runs your schedules start keep starting and running while the month's [scheduled runs](/docs/concepts/triggers/#cron) last. With a messaging channel set and `paused` on, it goes there too. Schedules refused for the budget don't also send `cron_missed`.
 - **Expiring waits** are grouped. Waits that time out within 15 minutes of each other come in one alert, listing up to five. When a wait times out, the run continues as if nobody answered, so this is your last chance to answer in time. See [Human approvals and input](/docs/concepts/approvals/).
 - The platform recognises **rejected credentials** conservatively. It counts only errors from the provider's own API, with status `401`, or a `400`, `403` or (for Slack) `200` whose message says the credentials are bad. Errors about one chat or channel, such as "blocked by the user" or "chat not found", don't count.
 - **Secret config values** never appear in an alert. In the errors, step names and output an alert quotes, the platform replaces [secret fields'](/docs/concepts/capabilities/#keys-and-tokens) values with `[secret]`.
@@ -66,7 +66,7 @@ A run of refund_order failed.
 
 Run: run_01a19b8e7c2d4f60a1b2c3d4e5f6
 Failing step: refund
-Error: Billplz: 503 Service Unavailable
+Error: Stripe API error (HTTP 503): Service Unavailable
 
 Open the run: https://app.actuate.run/actuators/refund_order/runs/run_01a19b8e7c2d4f60a1b2c3d4e5f6
 

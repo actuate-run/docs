@@ -48,7 +48,7 @@ These are actuators that webhooks and cron schedules start.
 | `daily-report` | Collects events during the day and sends a morning summary on a cron | messaging |
 | `find-missing-orders` | Finds WooCommerce orders that never reached Airtable every morning, and adds them after a person says yes | http |
 
-`approve-deploy`, `escalate-to-human`, `fix-record`, `pack-when-paid` and `find-missing-orders` deploy on the free Sandbox plan with nothing to set up: approvals and questions go to your account's email. The last three start with made-up data or no packing group, so you can try them before you connect anything. Other templates that declare only `messaging`, or nothing, deploy there too, with a Telegram bot or a [custom webhook](/docs/guides/custom-webhook/) as the messaging provider and up to 50 messages a day: `order-status`, `payment-reconciler`, `github-release-telegram`, `daily-report`, `approve-message`, `schedule-follow-up` and `lead-intake`. `lead-intake` emails the lead, so it needs an email provider (Resend, on Maker) or a custom webhook that sends the email. On the Sandbox, a run waits at most 7 days, so a `schedule-follow-up` send time further ahead fails the run when its wait starts; set its `maxDaysAhead` to 7 there. `deposit-reminder`, `refund-order` and `support-escalation` declare `payment` (and `support-escalation` also `llm`), so deploying them needs Maker. All of them run under `actuate dev` with no account.
+`approve-deploy`, `escalate-to-human`, `fix-record`, `pack-when-paid` and `find-missing-orders` deploy on the free Sandbox plan with nothing to set up: approvals and questions go to your account's email. The last three start with made-up data or no packing group, so you can try them before you connect anything. `order-status` and `payment-reconciler` need no provider either (`payment-reconciler` sends its alerts once you add one). The other templates that declare only `messaging` deploy there too, with a Telegram bot or a [custom webhook](/docs/guides/custom-webhook/) as the messaging provider and up to 50 messages a day: `github-release-telegram`, `daily-report`, `approve-message`, `schedule-follow-up` and `lead-intake`. `lead-intake` emails the lead, so it needs an email provider (Resend, on Maker) or a custom webhook that sends the email. On the Sandbox, a run waits at most 7 days, so a `schedule-follow-up` send time further ahead fails the run when its wait starts; set its `maxDaysAhead` to 7 there. `deposit-reminder`, `refund-order` and `support-escalation` declare `payment` (and `support-escalation` also `llm`), so deploying them needs Maker. All of them run under `actuate dev` with no Actuate account; `support-escalation` also needs an LLM key of yours in `.dev.vars`.
 
 Read each template's README for the configuration and credentials it needs. `.env.example` lists the variables.
 
@@ -57,7 +57,7 @@ Read each template's README for the configuration and credentials it needs. `.en
 Templates are ordinary actuators. A good one:
 
 - passes `actuate check` with no errors;
-- has defaults for every `ConfigSchema` field, so it runs under `actuate dev` with no configuration;
+- has a default for every `ConfigSchema` field, or an example value in `actuate.config.json`, so it runs under `actuate dev` as is;
 - keeps credentials out of the code and lists them in `.env.example`;
 - explains in its README what it does, what it needs, and how to test it locally.
 

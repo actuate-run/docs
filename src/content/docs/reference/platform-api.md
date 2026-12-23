@@ -83,7 +83,7 @@ Run records on the platform have the same fields as in the [runtime](/docs/refer
   "version": 7,
   "input": { "orderId": "ORD-1042", "amount": 120, "reason": "damaged" },
   "output": null,
-  "error": { "name": "Error", "message": "Billplz: 503 Service Unavailable" },
+  "error": { "name": "Error", "message": "Stripe API error (HTTP 503): Service Unavailable" },
   "idempotencyKey": null,
   "wakeAt": null,
   "passes": 3,
@@ -203,7 +203,7 @@ Deleting removes:
 - every version, its code and its cron schedules.
 - its alert settings, and MCP connections made for its endpoint.
 
-Its webhook, MCP, OpenAPI and run URLs stop working. For up to 30 seconds after the delete, a call to one of them can still count as a run before it gets `404`. Usage the actuator already used this month still counts. The name and the actuator's place in your plan's [limit](/docs/reference/limits/#plans) are free at once, so deploying the same name again starts at v1 with an empty database.
+Its webhook, MCP, OpenAPI and run URLs stop working. For up to 30 seconds after the delete, a call to one of them can still count against your run rate before it gets `404`, but not against your runs. Usage the actuator already used this month still counts. The name and the actuator's place in your plan's [limit](/docs/reference/limits/#plans) are free at once, so deploying the same name again starts at v1 with an empty database.
 
 An unknown actuator returns `404`. To stop an actuator without losing anything, pause it instead (the dashboard's Settings tab for the actuator). The dashboard also has **Delete actuator** on that tab: it lists what will be lost and asks for the actuator's name before it deletes.
 
@@ -215,7 +215,7 @@ Deploys an agent proposed through the [builder](/docs/guides/build-with-an-agent
 | --- | --- | --- |
 | `GET` | `/v1/deploys` | The latest 50, newest first: `id`, `actuator`, `status` (`PENDING`, `DEPLOYING`, `DEPLOYED`, `REJECTED`, `REPLACED`, `EXPIRED`), `summary`, `proposedBy`, times, and who decided |
 | `GET` | `/v1/deploys/:id` | One, with its `source`, `codeHash`, `reach` (capabilities, hosts, schedule), `steps`, and the `current` version it would replace, or `null` |
-| `POST` | `/v1/deploys/:id/approve` | Deploys it. Body: `codeHash` and `currentVersion` (a number, or `null` for a new actuator) as you read them from the route above, and optionally `note`. `409` when either has changed or the deploy is no longer pending |
+| `POST` | `/v1/deploys/:id/approve` | Deploys it. Body: `codeHash` and `currentVersion` (a number, or `null` for a new actuator) as you read them from the route above, and optionally `note`. `400` when `codeHash` isn't this deploy's, `409` when the actuator's version has changed or the deploy is no longer pending |
 | `POST` | `/v1/deploys/:id/reject` | Rejects it, with an optional `note` the agent can read |
 
 ## Configuration
@@ -271,9 +271,12 @@ These routes are under `https://api.actuate.run/v1`, and need a full token. See 
   "runCompleted": ["refund_order"],
   "channel": { "kind": "telegram", "to": "123456789", "configured": true },
   "channelsAllowed": true,
-  "availableChannels": ["telegram", "resend"]
+  "availableChannels": ["telegram", "resend"],
+  "today": { "alertEmails": 3, "alertEmailsPerDay": 100, "testAlerts": 1, "testAlertsPerDay": 10, "resetAt": 1793664000000 }
 }
 ```
+
+`today` counts today's alert emails and test alerts (UTC) against your plan's caps.
 
 `runCompleted` lists the actuators with [run completed](/docs/guides/alerts/#runs-that-finish-after-waiting) alerts switched on. That kind is set per actuator, so it isn't in `kinds`. `channel` is `null` for email only. `configured: false` means the provider was removed since, so alerts go by email only. `availableChannels` lists the messaging providers configured under Providers in Settings.
 
@@ -292,7 +295,7 @@ These routes are under `https://api.actuate.run/v1`, and need a full token. See 
 { "ok": true, "email": "sent", "channel": "sent" }
 ```
 
-`channel` is `"off"` with no channel set, or `{ "error": "<what the provider said>" }` when sending failed. You can send one test per account every 30 seconds, and another returns `429`.
+`channel` is `"off"` with no channel set, or `{ "error": "<what the provider said>" }` when sending failed. `email` is `"sent"`, `"capped"` when the day's alert emails are used up, or `"failed"`; `ok` is `true` in each case. You can send one test every 30 seconds and ten a day (UTC); beyond either, the call returns `429`.
 
 `PUT /v1/actuators/:name/alerts` takes `muted`, `runCompleted`, or both, as booleans, and returns the actuator's settings:
 

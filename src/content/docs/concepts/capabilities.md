@@ -40,7 +40,7 @@ On the free Sandbox plan, `messaging` works through a Telegram bot or a [custom 
 
 ## Rules
 
-- **Declared, not ambient.** Only declared capabilities appear on `ctx`, in the types and at runtime. `defineActuator` rejects an undeclared name in `capabilities`.
+- **Declared, not ambient.** Only declared capabilities appear on `ctx`, in the types and at runtime. `defineActuator` rejects a name in `capabilities` that isn't one of the four.
 - **Configured before deploy.** On the platform, the deploy refuses an actuator whose declared capability has no provider configured. In the open-source runtime, the first call to an unconfigured capability throws: `ctx.payment is declared but no payment provider is configured`.
 - **Optional when you can do without.** List a capability in `optionalCapabilities` instead, and it is on `ctx` but `undefined` when no provider is configured. It never blocks a deploy. For example, `await ctx.step.do("alert", () => ctx.messaging?.send("ops", text))`. `http` cannot be optional.
 - **Only inside steps.** Every provider method call must happen inside `ctx.step.do`. A call outside a step throws an `ActuatorError`, because it would repeat on every [replay](/docs/concepts/steps-and-replay/). Inside a step, `send`, `createBill` and `refund` get an [idempotency key](/docs/concepts/steps-and-replay/#keys-on-provider-calls) automatically, so providers that deduplicate act once when the step is retried.
@@ -123,7 +123,7 @@ const bill = await ctx.step.do("create-bill", () =>
     currency: "MYR",            // required: there is no default
     referenceId: bookingId,     // comes back as the event payment.<referenceId>
     description: "Deposit",
-    customer: { name: input.customerName, phone: input.phone },
+    customer: { name: input.customerName, email: input.email, phone: input.phone },
   }),
 );
 // bill: { id, url, status, amount, currency, referenceId }
@@ -135,7 +135,7 @@ const bill = await ctx.step.do("create-bill", () =>
 | `getBill(id)` | Look up a bill's current status: `pending`, `paid`, `failed`, `expired` or `refunded` |
 | `refund(request)` | Refund a paid bill in full, or in part with `amount`. Billplz and ToyyibPay have no refund API, so there it throws [`NotSupportedError`](/docs/reference/sdk/#notsupportederror), which fails the step without retrying. It is always defined, so `ctx.payment.refund?.(...)` doesn't detect such a provider; see [`PaymentProvider`](/docs/reference/sdk/#paymentprovider) for how to fall back |
 
-`amount` is always in major units. `currency` is required from 0.9; before, a bill that named none was charged in ringgit, on Stripe too. Other `createBill` fields are `returnUrl` (where the payer goes after paying) and `idempotencyKey`.
+`amount` is always in major units. `currency` is required from 0.9; before, a bill that named none was charged in ringgit, on Stripe too. Some gateways need more: Chip refuses a bill without `customer.email`, Billplz needs `customer.email` or `customer.phone`, and ToyyibPay takes at least RM 1.00. Stripe needs neither. Other `createBill` fields are `returnUrl` (where the payer goes after paying) and `idempotencyKey`.
 
 `createBill` and `refund` requests get an idempotency key when you leave it out: `<runId>:<step>:createBill:<n>` or `<runId>:<step>:refund:<n>`, where `n` counts that method's calls in the step from 0. Stripe uses it, so a retried step gets the first checkout session or refund back instead of a second one. Chip, ToyyibPay and Billplz have no idempotency key, so a retried `createBill` there can make a second, unpaid bill, and a retried partial refund at Chip can refund twice. See [Deduplication by provider](#deduplication-by-provider).
 
@@ -158,6 +158,8 @@ The payload is a `PaymentEvent`:
 | `status` | `paid`, `failed`, `expired`, `refunded` or `pending` |
 | `referenceId` | The `referenceId` you passed to `createBill` |
 | `billId`, `amount`, `currency` | Present when the provider reports them |
+
+**Stripe needs one setup step.** In Stripe, add a webhook endpoint for `https://run.actuate.run/a/<actuator-id>/providers/stripe/webhook` (self-hosted: `https://<your origin>/providers/stripe/webhook`), subscribed to `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `checkout.session.expired`. Then paste its signing secret (`whsec_...`) into the Stripe provider under **Settings → Providers** (`STRIPE_WEBHOOK_SECRET` when self-hosted). Without it no payment event arrives, and a wait for `payment.<referenceId>` times out although the customer paid. Each Stripe endpoint has its own secret and your account stores one, so only one of your hosted actuators can receive Stripe payments for now. Chip, ToyyibPay and Billplz get their callback URL with each bill.
 
 Check `status`, because a provider can report a failed or expired bill under the same key. For anything that matters, also check that `billId`, `amount` and `currency` match the bill you created, and use a reference nobody else can guess (for example include `ctx.runId`). The event key is only your reference, so this is what ties the payment to this bill. (The local fake provider under `actuate dev` sends no `billId` or `amount`.)
 
@@ -183,7 +185,7 @@ Inside a step, `send`, `createBill` and `refund` get a key per call when you pas
 
 At Stripe and Resend, a repeated key with different parameters is an error, so build a step's requests from values that are the same on every attempt. Pass your own `idempotencyKey` only when calls in different steps or runs should count as one, such as `refund-${orderId}`.
 
-Default keys require `@actuate/runtime` 0.3. On the hosted platform they apply once the platform runs that version.
+Default keys require `@actuate/runtime` 0.3 or later.
 
 ## llm
 
@@ -200,7 +202,7 @@ const summary = await ctx.step.do("summarise", async () => {
 
 **Any OpenAI-compatible API.** Choose **OpenAI-compatible API** and give its base URL (the part before `/chat/completions`, for example `https://openrouter.ai/api/v1`, `https://api.groq.com/openai/v1`), an API key and a default model. That covers OpenRouter, Groq, Together, DeepSeek, Mistral, Fireworks, Cloudflare Workers AI, and a local Ollama or vLLM server under `actuate dev` (`http://localhost:11434/v1`). The base URL must be `https://` (plain `http://` only for `localhost`) and use a hostname, not an IP address.
 
-`complete` takes `model`, `system`, `prompt` or `messages` (`{ role: "user" | "assistant", content }[]`), `maxTokens` and `temperature`, and returns `{ text, model, usage? }`. Because the call is in a step, the journal stores its answer, and replays reuse the same text instead of asking again.
+`complete` takes `model`, `system`, `prompt` or `messages` (`{ role: "user" | "assistant", content }[]`), `maxTokens` and `temperature`, and returns `{ text, model, usage? }`. Anthropic's API takes no `temperature`, so it is ignored there. Because the call is in a step, the journal stores its answer, and replays reuse the same text instead of asking again.
 
 `llm` is experimental. It has no tool calls, structured output or streaming yet, and its shape may change in a minor release when they arrive, so it is outside the [compatibility policy](/docs/reference/compatibility/#what-is-not-covered).
 

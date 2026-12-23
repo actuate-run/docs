@@ -35,7 +35,7 @@ The tools require the default export. `actuate dev`, `actuate deploy` and the ru
 
 ## ConfigSchema
 
-These are operator settings, such as business names, prices, delays and feature switches. The runtime validates them once, when the actuator loads, and passes them to `run` as the third argument with defaults applied.
+These are operator settings, such as business names, prices, delays and feature switches. The runtime validates them before your code runs and passes them to `run` as the third argument with defaults applied. On the platform, each pass gets the configuration as it is then, so a value you change reaches runs that are already waiting.
 
 - Give every field a `.default()` so the actuator runs with an empty configuration.
 - Wrap API keys, tokens and passwords in `secret()`: `apiKey: secret(z.string())`. Their values become `[secret]` in logs, errors and run records. Set them in the dashboard rather than in `actuate.config.json`; see [keys and tokens](/docs/concepts/capabilities/#keys-and-tokens).
@@ -47,7 +47,7 @@ These are operator settings, such as business names, prices, delays and feature 
 
 ## InputSchema
 
-This is the payload of one run, which arrives by [API, webhook, cron or MCP tool call](/docs/concepts/triggers/). The runtime validates it before any of your code runs. It rejects a bad payload with `400 Invalid input` and creates no run. `run` receives the parsed value, with Zod defaults and transforms applied.
+This is the payload of one run, which arrives by [API, webhook, cron or MCP tool call](/docs/concepts/triggers/). The runtime validates it before any of your code runs. It rejects a bad payload with `400 Invalid input` and creates no run. On the hosted platform that check uses the JSON Schema generated from your input schema. Rules JSON Schema can't express, such as `.refine()`, are checked when the run starts: the run is created, counts as a run and fails with an `InputError`. Prefer enums, `min`, `max` and `regex`, or check the rule in `run` and throw a `ToolError`. `run` receives the parsed value, with Zod defaults and transforms applied.
 
 The input schema also becomes the argument schema of the actuator's [MCP tool](/docs/concepts/mcp-and-openapi/), so describe fields with `.describe()`.
 
@@ -63,6 +63,9 @@ defineActuator({
   capabilities,  // optional: ["messaging", "payment", "llm", "http"]
   http,          // required with "http": { allow: ["api.github.com"] }
   cron,          // optional: ["0 1 * * *"]
+  optionalCapabilities, // optional: on ctx, but undefined without a provider
+  hints,         // optional: what an MCP client should know, such as { destructive: true }
+  idempotencyKey, // optional: input fields that identify a request, ["orderId"]
   run,           // required: async (ctx, input, config) => output
 });
 ```
@@ -71,8 +74,10 @@ defineActuator({
 
 - `name` does not match `^[a-z][a-z0-9_]{0,63}$`, which allows lowercase letters, digits and underscores, starting with a letter, at most 64 characters;
 - `description` is empty;
-- `capabilities` contains anything other than `messaging`, `payment`, `llm` or `http`;
-- `capabilities` includes `"http"` but `http.allow` is missing or empty.
+- `capabilities` or `optionalCapabilities` contains anything other than `messaging`, `payment`, `llm` or `http`;
+- a capability is in both `capabilities` and `optionalCapabilities`, or `"http"` is in `optionalCapabilities`;
+- `capabilities` includes `"http"` but `http.allow` is missing or empty;
+- `idempotencyKey` is empty, repeats a field, or names one that isn't a top-level string, number, integer or boolean input field.
 
 Write `description` for a model, because it is the text an agent reads when deciding whether to call the tool.
 
@@ -84,7 +89,7 @@ Write `description` for a model, because it is the text an agent reads when deci
 | --- | --- |
 | `ctx.runId` | Unique per run, the same on every replay |
 | `ctx.actuator` | The actuator's `name` |
-| `ctx.trigger` | How the run started: `{ kind: "api" \| "webhook" \| "cron" \| "mcp" \| "manual", cron?: string }` |
+| `ctx.trigger` | How the run started: `{ kind: "api" \| "webhook" \| "cron" \| "mcp" \| "manual", cron?: string, agent?: { id: string, name: string } }` |
 | `ctx.step` | Durable steps, sleeps, waits and approvals. See [Steps and replay](/docs/concepts/steps-and-replay/) |
 | `ctx.db` | The actuator's SQLite database. See [Database](/docs/concepts/database/) |
 | `ctx.log` | `info`, `warn` and `error`, which write to the run's log |

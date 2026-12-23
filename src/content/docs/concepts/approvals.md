@@ -113,7 +113,7 @@ A notification's message keeps this view, and its line saying to open the link w
 
 In messages the input always comes after the links, as preformatted text: a Telegram `pre` block, a Slack preformatted block, a Discord code block that pings no one. So nothing in it renders as a link, a mention or formatting, and nothing it holds appears above the real links. A custom webhook gets it as [`approval.input`](/docs/guides/custom-webhook/#approval-requests) and `{{input}}`; render it as untrusted text. WhatsApp and email through Resend don't show it.
 
-`showInput` needs `@actuate/sdk`, `@actuate/runtime` and `@actuate/providers` 0.7 or later. On the hosted platform it takes effect once the platform runs 0.7: until then a step's `showInput: false` isn't recorded, and the step's page would show the input once the platform updates.
+`showInput` needs `@actuate/sdk`, `@actuate/runtime` and `@actuate/providers` 0.7 or later.
 
 ## The approval queue
 

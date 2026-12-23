@@ -35,7 +35,7 @@ When a tool's run waits, Claude gets a [receipt](#the-receipt) and the chat move
 
 ### ChatGPT
 
-Add the URL as a custom connector (a remote MCP server), where your ChatGPT plan or workspace allows custom connectors, and choose OAuth when it asks how to authenticate.
+In ChatGPT on the web, open **Plugins**, click the plus button, choose **Add custom MCP server**, enter the URL, choose OAuth and select **Create as a plugin**. OpenAI documents this for Business, Enterprise and Edu workspaces, where an admin may have to do it or allow it.
 
 ### Cursor
 
@@ -123,7 +123,7 @@ To use a token instead of signing in, Claude Desktop can start a local (stdio) s
 
 ### Cursor, VS Code and other clients
 
-Clients that speak Streamable HTTP take a URL and headers:
+Clients that speak Streamable HTTP take a URL and headers. In Cursor, put this in `.cursor/mcp.json`. In VS Code with Copilot, put it in `~/.copilot/mcp-config.json`, or in `.mcp.json` at the workspace root. (`.vscode/mcp.json` is a different format whose top-level key is `servers`, not `mcpServers`.)
 
 ```json
 {
@@ -255,7 +255,7 @@ The other methods:
 - `tasks/update` is acknowledged and changes nothing, because a task never asks the client for input.
 - `tasks/result` and `tasks/list` belong to an older draft of tasks and aren't part of the extension; they answer `-32601`.
 
-**Who can read a task.** Only the token that started the run, or a client that signed in and started it, can read or cancel its task. A full token can read any run of the endpoint's actuators. For anyone else, a task of another agent, another actuator or another account, a task whose run was deleted, and an ID that never existed all get the same error, `-32602` "Task not found". This is stricter than `actuate_get_run`, which reads a run for any token that has its ID. A call that an [idempotency key](#retries-never-act-twice) answers with another agent's run gets the receipt, not a task, because that agent couldn't read the task.
+**Who can read a task.** Only the token that started the run, or a client that signed in and started it, can read or cancel its task. A full token can read any run of the endpoint's actuators. For anyone else, a task of another agent, another actuator or another account, a task whose run was deleted, and an ID that never existed all get the same error, `-32602` "Task not found". `actuate_get_run` follows the same rule. A call that an [idempotency key](#retries-never-act-twice) answers with another agent's run gets the receipt, not a task, because that agent couldn't read the task.
 
 Requests for a task carry the `taskId` in the `Mcp-Name` header, as the extension requires. Clients without the extension that call `tasks/get` get `400` with error `-32021` naming the extension.
 
@@ -302,7 +302,7 @@ A run that failed with the actuator's own [`ToolError`](/docs/reference/sdk/#too
 {"code":"RUN_FAILED","retryable":false,"step":"check","tool":{"code":"ALREADY_REFUNDED","details":{"refundId":"re_1"}}}
 ```
 
-`code` is always one of Actuate's own, so an actuator's code never replaces it: an actuator that throws a `RATE_LIMITED` of its own shows it as `tool.code`, under `RUN_FAILED`. This needs an actuator built with `@actuate/sdk` 0.6 or later, on a platform running 0.6.
+`code` is always one of Actuate's own, so an actuator's code never replaces it: an actuator that throws a `RATE_LIMITED` of its own shows it as `tool.code`, under `RUN_FAILED`. This needs an actuator built with `@actuate/sdk` 0.6 or later.
 
 Paused, suspended and full are not retryable. Only the owner can change them, so an agent should stop and say so rather than loop. A call to a tool that doesn't exist on the endpoint is a protocol error (`-32602`, "Unknown tool"), not a tool error.
 

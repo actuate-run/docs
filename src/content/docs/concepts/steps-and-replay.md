@@ -23,7 +23,8 @@ Every actuator's SQLite database has a reserved table, `_actuate_steps`, keyed b
 | `FAILED` | Failed permanently |
 | `SLEEPING` | A sleep, waking at `wake_at` |
 | `WAITING_EVENT` | Waiting for an event, until `wake_at` if there is a timeout |
-| `WAITING_APPROVAL` | Waiting for a person, until `wake_at` |
+| `WAITING_APPROVAL` | Waiting for a person to approve or reject, until `wake_at` |
+| `WAITING_INPUT` | Waiting for a person to answer a question (`waitForInput`), until `wake_at` |
 
 You can see the journal for any run with `actuate logs <runId>`, `GET /runs/<runId>` on the [runtime API](/docs/reference/runtime-http/), or in the dashboard.
 
@@ -31,7 +32,7 @@ You can see the journal for any run with `actuate logs <runId>`, `GET /runs/<run
 
 ```ts
 const bill = await ctx.step.do("create-bill", async () => {
-  return ctx.payment.createBill({ amount: 50, currency: "MYR", referenceId: ctx.runId });
+  return ctx.payment.createBill({ amount: 50, currency: "USD", referenceId: ctx.runId });
 });
 ```
 
@@ -131,7 +132,7 @@ You don't need to pass a key yourself. Inside `ctx.step.do`, each call to `ctx.m
 Actuate uses a key you pass yourself as is. It shortens keys longer than 255 characters (as with a long custom run ID) to 255, ending in a hash of the whole key, so different keys stay different.
 
 :::note
-Default keys require `@actuate/runtime` 0.3. On the hosted platform they apply once the platform runs that version.
+Default keys require `@actuate/runtime` 0.3 or later.
 :::
 
 Only some providers can use the key:

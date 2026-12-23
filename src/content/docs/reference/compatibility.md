@@ -14,7 +14,7 @@ The five packages, `@actuate/sdk`, `@actuate/runtime`, `@actuate/cli`, `@actuate
 | **The actuator contract**, `@actuate/sdk` | `defineActuator` and its fields; `ctx` (`step`, `db`, `log`, `trigger`, `notifyOwner`, and the `messaging`, `payment` and `http` clients); `secret`; durations; the error classes; every exported name. See [SDK API](/docs/reference/sdk/) |
 | **Run semantics** | What a step, a sleep and a wait do on replay; what a wait resolves to; how idempotency keys are derived and matched (except the `:retry<n>` ending, below). See [behaviour you can rely on](#behaviour-you-can-rely-on) |
 | **The journal** | A runtime opens and upgrades databases written by earlier versions. See [the journal](#the-journal) |
-| **The runtime HTTP API**, `createRuntime` from `@actuate/runtime/worker` | Routes, request and response fields, status codes, and `createRuntime`'s options. See [Runtime HTTP API](/docs/reference/runtime-http/) |
+| **The runtime HTTP API**, `createRuntime` from `@actuate/runtime/worker` | Routes, request and response fields, status codes, and `createRuntime`'s options. `POST /mcp` follows the MCP versions it lists; support for an old one may end in a minor release, once the clients that need it are gone. See [Runtime HTTP API](/docs/reference/runtime-http/) |
 | **The CLI** | Command names, flags, exit codes and `--json` output, and `@actuate/cli/testing`. See [CLI](/docs/reference/cli/) |
 | **Hosted platform** | An actuator's own addresses (`run.actuate.run/a/<id>/…`: run, MCP, webhook, events, approval links) and the account-wide MCP endpoint; the error codes in [tool errors](/docs/guides/connect-your-agent/#tool-errors); and these [platform API](/docs/reference/platform-api/) routes under `api.actuate.run/v1`: starting, listing, reading, cancelling and retrying runs, deciding approvals and answering inputs, deploying, listing versions and rolling back |
 
@@ -55,7 +55,7 @@ Stable doesn't mean frozen. These are additions, not breaking changes, and can a
 **Errors.** Throwing `ToolError(code, message, { retryable, details })` fails the run, and the run's error carries `code`, `retryable` and `details` wherever it is read. Codes are yours: upper-case letters, digits and underscores, starting with a letter. An error caught from a step has the same `name`, and a `ToolError` the same code and details, on every replay as in the pass that ran the step. It is not the same object or class, so check `err.name` or [`toolErrorInfo(err)`](/docs/reference/sdk/#toolerrorinfo), not `instanceof`. The hosted platform's own codes (`INVALID_ARGUMENTS`, `RATE_LIMITED`, `BUDGET_EXHAUSTED`, `ACTUATOR_PAUSED`, `ACCOUNT_SUSPENDED`, `STORAGE_FULL`, `NOT_FOUND`, `PAYLOAD_TOO_LARGE`, `RUN_FAILED`, `RUN_CANCELLED`, `NOT_CANCELLABLE`, `INTERNAL`) are a separate list that only grows. On the platform your code is reported in its own field beside the platform's and never replaces it. In the open-source runtime's HTTP API, where there are no platform codes, `error.code` is yours.
 
 :::note
-In 0.6.0, the code, `retryable` and `details` are in the open-source runtime's [run records](/docs/reference/runtime-http/#the-run-record) and in [`actuate run` and `actuate logs`](/docs/reference/cli/#actuate-run). The hosted platform's tool errors and dashboard show them once the platform runs 0.6.
+The code, `retryable` and `details` are in the open-source runtime's [run records](/docs/reference/runtime-http/#the-run-record) and in [`actuate run` and `actuate logs`](/docs/reference/cli/#actuate-run). On the hosted platform they are in MCP tool errors (as `tool: { code, details }`, with `retryable` beside it) and on the run page. Requires `@actuate/sdk` 0.6 or later.
 :::
 
 **Provider methods.** Every method on `ctx.messaging`, `ctx.payment` and `ctx.http` is always callable. One the configured provider's API doesn't offer, such as `ctx.payment.refund` on Billplz or ToyyibPay, throws `NotSupportedError`. Don't test whether a method exists (`if (ctx.payment.refund)`, `refund?.()`): it always does. Catch the error and check `err.name === "NotSupportedError"`.
@@ -81,7 +81,7 @@ From 1.0.0, something stable is removed only in a major version, and only after 
 
 ## Supported versions
 
-Fixes go into the latest release. An actuator deployed to the hosted platform keeps the SDK it was built with until you deploy it again, and the platform runs actuators built with its current major version of the SDK or the one before. The CLI needs Node.js 22 or later, and 22.13 or later to run tests without a flag: `testActuator` uses `node:sqlite`, which Node enables by default from 22.13 (on 22.0 to 22.12, `actuate test` adds the flag itself and `actuate doctor` warns). New projects ask for 22.13 in their `package.json`. Actuators themselves run on `workerd`.
+Fixes go into the latest release. An actuator deployed to the hosted platform keeps the SDK it was built with until you deploy it again, and the platform runs actuators built with its current major version of the SDK or the one before. The CLI needs Node.js 22.19 or later, because `wrangler`, which `actuate dev` runs on, needs it, and new projects ask for that in their `package.json`. Actuators themselves run on `workerd`.
 
 ### What needs which version
 

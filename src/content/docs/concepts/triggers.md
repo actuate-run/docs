@@ -28,7 +28,7 @@ curl -X POST "$ACTUATOR_URL/run" \
   -H "authorization: Bearer $TOKEN" \
   -H 'content-type: application/json' \
   -H 'Idempotency-Key: order-1042' \
-  -d '{"customerName":"Aina","phone":"+60123456789","appointmentIso":"2026-11-05T09:00:00Z"}'
+  -d '{"customerName":"Aina","email":"aina@example.com","contact":"+60123456789","appointmentIso":"2026-11-05T09:00:00Z"}'
 ```
 
 `$ACTUATOR_URL` is the actuator's address, which is `http://localhost:8787` under `actuate dev`, or your own origin when [self-hosting](/docs/guides/self-hosting/). On the platform, the OpenAPI document describes the endpoint. The body is the input. A new run returns `201 Created`; invalid input returns `400` with `{ "error": "Invalid input", "issues": [...] }` and creates no run. On the platform, the error names each field and what is wrong with it, for example `{ "error": "Invalid input: amount must be at least 1; email is required", "issues": [{ "path": "/amount", "field": "amount", "message": "must be at least 1" }, ...] }`. The platform checks config saved in the dashboard or at deploy the same way.
@@ -77,7 +77,7 @@ export default defineActuator({
 });
 ```
 
-Each firing starts a run with **the input `{}`**, parsed by your input schema. So an actuator with a cron schedule needs an input schema that accepts `{}`. Make the fields optional or give them defaults, and keep settings like recipients in `config`. If the schema rejects `{}`, the firing is skipped and an error is logged.
+Each firing starts a run with **the input `{}`**, parsed by your input schema. So an actuator with a cron schedule needs an input schema that accepts `{}`. Make the fields optional or give them defaults, and keep settings like recipients in `config`. If the schema rejects `{}`, every firing fails: on the platform each one is a run that counts and ends `FAILED` with an `InputError`, and under `actuate dev` or self-hosted the firing is skipped and an error is logged. `actuate check --platform` warns about it (`cron-input`).
 
 Cron expressions use the standard five fields. On Cloudflare they run in UTC.
 
@@ -93,7 +93,7 @@ Each firing is a run, counted like this:
 
 On every plan, a scheduled run's wake-ups, rows and HTTP requests count against the monthly budgets, and its start against the run rate. When the runs a schedule can use are used up, its firings are skipped until the 1st (UTC). On the Sandbox, the Plan section of Settings shows **Scheduled runs** next to **Runs**. See [plans](/docs/reference/limits/#plans).
 
-Locally, `actuate dev` registers the schedules. To fire one without waiting, call wrangler's test route: `curl 'localhost:8787/__scheduled?cron=0+1+*+*+*'`.
+Locally, `actuate dev` registers the schedules. To fire one without waiting, call wrangler's test route: `curl 'localhost:8787/cdn-cgi/handler/scheduled?cron=0+1+*+*+*'`.
 
 ## MCP tool calls
 

@@ -56,7 +56,7 @@ Reads outside a step are fine when they only feed a log line or a return value. 
 Each statement is atomic on its own, but a step that runs several statements and then fails keeps the ones that already ran. When writes must happen together, use `batch` or `commitWithStep`.
 
 :::note
-`batch` and `commitWithStep` require `@actuate/runtime` 0.3. On the hosted platform they work once the platform runs that version. An older host rejects them with an error and writes nothing.
+`batch` and `commitWithStep` require `@actuate/runtime` 0.3 or later. An older host rejects them with an error and writes nothing.
 :::
 
 ### batch
@@ -140,7 +140,7 @@ The rules that follow from tracking by index:
 
 ## Reserved tables
 
-Table names starting with `_actuate_` belong to the runtime (`_actuate_runs`, `_actuate_steps`, `_actuate_events`, `_actuate_migrations`, `_actuate_logs`). The runtime throws an `ActuatorError` for any query or migration whose SQL mentions `_actuate_`. Don't use the prefix for your own tables. On the platform, the host also refuses `_cf_` and `sqlite_` tables.
+Table names starting with `_actuate_` belong to the runtime (`_actuate_runs`, `_actuate_steps`, `_actuate_events`, `_actuate_migrations`, `_actuate_logs`, `_actuate_approval_buttons`, `_actuate_meta`). The runtime throws an `ActuatorError` for any query or migration whose SQL mentions `_actuate_`. Don't use the prefix for your own tables. On the platform, the host also refuses `_cf_` and `sqlite_` tables.
 
 ## What the platform refuses
 
@@ -167,7 +167,7 @@ These limits also apply:
 
 When a statement would push the database over its size limit, the statement fails and the run fails with it. Rows read and written also count toward your plan's [monthly budgets](/docs/reference/limits/#plans).
 
-`actuate dev` and the open-source runtime only enforce the `_actuate_` rule, so test against these limits before you rely on SQL that the platform refuses.
+`actuate dev` and `testActuator` apply these checks and the per-pass limits too, with the platform's messages, unless you turn the guards off (`actuate dev --no-guards`). Only the platform enforces the database size limit. A self-hosted runtime on its own refuses only the `_actuate_` tables, and transaction control inside `batch` and `commitWithStep`, so SQL that works there can still be refused on the platform.
 
 ### Instead of a recursive query
 

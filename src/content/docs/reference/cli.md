@@ -41,7 +41,7 @@ actuate providers [--json]                                     List providers an
 
 `actuate --help` lists the commands. Every command has `--help` (`-h`) with its options and examples, and `actuate help <command>` prints the same. `actuate --version` (`-v`) prints the CLI's version. `--json` prints JSON instead of text, for scripts and agents.
 
-With `--json`, stdout carries exactly one JSON value, failures included. A command that fails prints `{ "ok": false, "error": "...", ... }`, with what stopped it where there is something to add (a stopped `deploy` adds its diagnostics or its deploy checks), and exits non-zero. The `✗` message still goes to stderr. Wrong usage that stops before the command runs, such as an unknown option, prints only to stderr. `check` and `deploy` results carry `ok` on success too.
+With `--json`, stdout carries exactly one JSON value, failures included. A command that can't do its work prints `{ "ok": false, "error": "...", ... }`, with what stopped it where there is something to add (a stopped `deploy` adds its diagnostics or its deploy checks), and exits non-zero. A command that ran and found a problem prints its usual result and exits with status 1: `check` and `deploy --dry-run` with `"ok": false`; `run`, `logs <runId>`, `approve`, `reject` and `answer` with the run record and `"status": "FAILED"`; `cancel` with `{ "cancelled": false }`; and `doctor` with its array. The `✗` message still goes to stderr. Wrong usage that stops before the command runs, such as an unknown option, prints only to stderr. `check` and `deploy` results carry `ok` on success too.
 
 Exit codes are the same for every command:
 
@@ -83,7 +83,7 @@ actuate doctor [file] [--offline] [--plan <plan>] [--json]
 
 Checks, in one go, what commonly stops `dev`, `test` or `deploy`, and says how to fix each problem.
 
-- Node.js 22 or later (a warning before 22.13, where `node:sqlite` needs a flag).
+- Node.js 22.19 or later, which `actuate dev` needs.
 - The CLI and its `wrangler`.
 - The project, meaning the actuator file, `package.json`, and `@actuate/sdk` on the same minor version as `@actuate/cli` (they are released together).
 - The actuator's replay-safety errors and warnings, and whether the file loads.
@@ -156,7 +156,7 @@ Runs the actuator locally on `workerd` (through wrangler) with the same step eng
 - Real payment providers send payment webhooks to `POST /providers/<kind>/webhook`. Expose your local port with a tunnel (for example `cloudflared tunnel --url localhost:8787`) and set `ACTUATE_PUBLIC_URL` to the tunnel URL so callback links point there. Provider webhooks and approval links work through the tunnel. The admin API stays local unless you set `ACTUATE_TOKEN`.
 - Prints `ctx.notifyOwner` messages in the terminal, as `📣  [owner notification: <subject>]` followed by the text, and reports them sent.
 - Secret config values (fields wrapped in [`secret()`](/docs/reference/sdk/#secret)) become `[secret]` in run records, logs and errors, as on a self-hosted runtime.
-- Registers cron schedules. Fire one with `curl 'localhost:8787/__scheduled?cron=<expression>'`.
+- Registers cron schedules. Fire one with `curl 'localhost:8787/cdn-cgi/handler/scheduled?cron=0+1+*+*+*'`, writing the expression with `+` for each space.
 - Keeps state in `.actuate/state` between restarts. Delete the folder to start fresh.
 
 When it is ready it prints what to do next:
@@ -170,10 +170,9 @@ When it is ready it prints what to do next:
   Post an event:   npx actuate event <key> '{}' --local
   Tables:          curl localhost:8787/tables
   Platform guards: on, for the Sandbox plan (the default: not logged in). --no-guards turns them off. Pass --plan maker or agency, or run `npx actuate login`, to use your plan.
-  Providers not set in .dev.vars print to this console (see `npx actuate providers`).
 ```
 
-When `.dev.vars` sets `ACTUATE_CONFIG`, a line before the last says where the configuration came from:
+When the actuator declares `messaging`, `payment` or `llm`, a last line says that providers not set in `.dev.vars` print to this console. When `.dev.vars` sets `ACTUATE_CONFIG`, a line after `Platform guards` says where the configuration came from:
 
 ```text
   Config:          actuate.config.json, with ACTUATE_CONFIG in .dev.vars merged over it
@@ -300,7 +299,7 @@ It exits with status 1 when a test fails. Write tests with `testActuator` from `
 actuate check [file] [--platform] [--plan <plan>] [--offline] [--json]
 ```
 
-`check` is a replay-safety linter. The runtime [replays `run` from the top](/docs/concepts/steps-and-replay/) after every pause, so side effects and non-determinism must be inside `ctx.step.do`. `check` parses the file, inspects the `run` function of the object passed to `defineActuator`, and flags these outside a step:
+`check` is a replay-safety linter. The runtime [replays `run` from the top](/docs/concepts/steps-and-replay/) after every pause, so side effects and non-determinism must be inside `ctx.step.do`. `check` parses the file, inspects the `run` function of the object passed to `defineActuator`, and flags these outside a step (`bill-needs-currency` anywhere in `run`):
 
 | Rule | Severity | Flags |
 | --- | --- | --- |
@@ -310,6 +309,7 @@ actuate check [file] [--platform] [--plan <plan>] [--offline] [--json]
 | `no-commit-outside-step` | error | `ctx.db.commitWithStep()`, which queues writes for the step that is running |
 | `no-parallel-steps` | error | `ctx.step.do` started together with another step in `Promise.all([...])` (or `allSettled`, `race`, `any`): steps run one at a time, so the run would fail. A warning for `Promise.all(items.map(...))` over `ctx.step.do`, which works for one item and fails for two |
 | `no-notify-outside-step` | error | `ctx.notifyOwner()`, which sends a message, so outside a step it would send again on every replay |
+| `bill-needs-currency` | error | `ctx.payment.createBill({ ... })` without a `currency`, inside a step or not. There is no default (`@actuate/cli` 0.9 or later) |
 | `db-write-outside-step` | warning | `ctx.db.query`, `ctx.db.first` or `` ctx.db.sql`...` `` whose SQL literal starts with `INSERT`, `UPDATE`, `DELETE` or `REPLACE`, and each such statement in a `ctx.db.batch([...])`, written as `` ctx.db.statement`...` `` or `{ sql: "..." }` |
 
 Everything inside the function passed as the last argument of `ctx.step.do` counts as inside a step. `check` doesn't flag a statement built with `` ctx.db.statement`...` `` on its own, because building one does nothing until it runs.
@@ -339,6 +339,7 @@ actuate.config.json:1:1  warn   actuate.config.json sets the secret field apiKey
 | `name` | The name is lowercase letters, digits and underscores, at most 64 characters, and doesn't start with `actuate_`, which the hosted platform keeps for its built-in MCP tools (`actuate_get_run`, `actuate_list_runs`, `actuate_cancel_run`) and refuses at deploy. Self-hosted actuators may still use the prefix | |
 | `cron` | Cron syntax, the number of schedules, and how often they fire, alone and together | The plan |
 | `cron-input` | The input schema accepts `{}`, the input every cron run gets (a warning). An actuator with [`idempotencyKey`](/docs/reference/sdk/#idempotencykey) fields can't accept it, because those fields are required. Cron runs never use the key either. So the warning says to move the schedule to an actuator of its own | |
+| `input-union` | The input schema is an object, not a choice between shapes (`z.union`, `z.discriminatedUnion`), which gives the MCP tool no properties of its own, so some clients refuse it (a warning; `@actuate/cli` 0.9 or later). Use one `z.object` with optional fields, or an actuator for each shape | |
 | `idempotency-key` | Every [`idempotencyKey`](/docs/reference/sdk/#idempotencykey) field is a top-level, required field of the input schema (no `.optional()`, no `.default()`), and a string, number, integer or boolean (`@actuate/cli` 0.5 or later) | |
 | `http-allow` | `http.allow` has at most 20 hostnames, no IP addresses, no `actuate.run`, no wildcard over a shared zone such as `*.co.uk` or `*.workers.dev` | |
 | `input-regex` | No regex in the input schema with nested quantifiers, such as `(a+)+` (Zod's built-in formats are fine) | |
@@ -411,7 +412,7 @@ When the code hasn't changed:
 When a check fails, `deploy` exits with status 1 before uploading:
 
 ```text
-✗ The platform would refuse this deploy (4 errors), and a refused deploy still counts against your deploy budget. Fix them, or pass --force to deploy anyway.
+✗ The platform would refuse this deploy (4 errors). Nothing was uploaded, so no deploy was used; an upload the platform refuses would count against your deploy budget. Fix them, or pass --force to deploy anyway.
 ```
 
 `--force` doesn't skip step 1, so replay-safety errors always stop a deploy.

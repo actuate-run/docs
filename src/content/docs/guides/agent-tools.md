@@ -14,7 +14,7 @@ The model decides that a customer deserves a refund. An actuator, exposed to the
 | Risk with an agent acting directly | What the actuator enforces |
 | --- | --- |
 | Hallucinated or malformed arguments | The InputSchema is the tool's argument schema, and the gateway rejects bad arguments before any code runs |
-| Acting twice when the agent or network retries | A retried tool call with the same [idempotency key](/docs/concepts/mcp-and-openapi/#idempotent-receipts), or with the same values in the actuator's [key fields](/docs/concepts/mcp-and-openapi/#key-fields), returns the first run's receipt; each `ctx.step.do` runs once per run |
+| Acting twice when the agent or network retries | A retried tool call with the same [idempotency key](/docs/concepts/mcp-and-openapi/#idempotent-receipts), or with the same values in the actuator's [key fields](/docs/concepts/mcp-and-openapi/#key-fields), returns the first run's receipt; a finished `ctx.step.do` never runs again |
 | Exceeding a limit | Caps live in `config` and in code, not in a prompt. On the platform you can also cap how often each agent may run a tool, with [agent limits](/docs/concepts/agents/#limits) |
 | Acting without sign-off | `ctx.step.waitForApproval` pauses until a person clicks |
 | No record of what happened | Every run has a step journal, and you write audit rows to SQLite |
@@ -84,12 +84,14 @@ export default defineActuator({
 
     // A finished step never runs again. If this one is cut off after the refund went through, it does run again: the key
     // lets Stripe see a repeat for a day, also when you retry the failed run yourself.
-    const refund = await ctx.step.do("refund", () =>
-      ctx.payment.refund({ billId: order.bill_id, amount: input.amount, reason: input.reason, idempotencyKey: `refund:${input.orderId}` }),
-    );
+    const refund = await ctx.step.do("refund", async () => {
+      const r = await ctx.payment.refund({ billId: order.bill_id, amount: input.amount, reason: input.reason, idempotencyKey: `refund:${input.orderId}` });
+      if (r.status === "failed") throw new Error(`Refund ${r.id} failed at the payment provider.`);
+      return r;
+    });
 
     await ctx.step.do("audit-refunded", () =>
-      ctx.db.sql`INSERT INTO refunds VALUES (${ctx.runId}, ${input.orderId}, ${input.amount}, ${input.reason}, ${refund.status}, ${refund.id})`,
+      ctx.db.sql`INSERT INTO refunds VALUES (${ctx.runId}, ${input.orderId}, ${input.amount}, ${input.reason}, 'REFUNDED', ${refund.id})`,
     );
     return { status: "REFUNDED" as const, refundId: refund.id };
   },
@@ -101,8 +103,8 @@ What the model can and cannot do with this tool:
 - It can choose the order, the amount and one of four reasons. The schema rejects anything else before the actuator wakes.
 - It cannot refund more than the order's paid amount or `maxRefundRM`, because those checks are in code.
 - It cannot skip the approval. Above the threshold the run waits for a manager, and a timeout counts as a rejection.
-- It cannot refund twice for one retried call. A retry for the same order gets the first run's receipt, with or without a `_meta` idempotency key, and the `refund` step runs once per run. Some calls still start a second run for the same order. See [one action per order](#one-action-per-order).
-- Every outcome leaves a row in `refunds` that you can browse and export.
+- It cannot refund twice for one retried call. A retry for the same order gets the first run's receipt, with or without a `_meta` idempotency key, and once the `refund` step has finished it never runs again. If it is cut off after the refund went through, it can run again: Stripe skips the repeat for a day because of the key, but Chip takes no key, so check there before you retry a failed run. Some calls still start a second run for the same order. See [one action per order](#one-action-per-order).
+- Every refund and every rejection leaves a row in `refunds` that you can browse and export. Calls refused before that (`OVER_LIMIT`, `NOT_FOUND`) show only in the run's record.
 
 On a payment provider without refunds (Billplz or ToyyibPay), `ctx.payment.refund` throws and the run fails, so use this tool with Stripe or Chip.
 
@@ -128,7 +130,7 @@ if (bill.status !== "paid") {
 - Thrown inside a step, it fails the step at once, without the step's retries.
 - Codes are yours, such as `CARD_DECLINED`. Say in the tool's `description` which codes it can return and what the agent should do about each.
 
-In 0.6.0 the code reaches callers of a self-hosted runtime's [run API](/docs/reference/runtime-http/#the-run-record) (`error.code`) and shows in `actuate run` and `actuate logs`. Hosted MCP tool errors carry it once the hosted platform runs 0.6, beside the platform's own `RUN_FAILED` (see [tool errors](/docs/guides/connect-your-agent/#tool-errors)).
+The code reaches callers of a self-hosted runtime's [run API](/docs/reference/runtime-http/#the-run-record) (`error.code`) and shows in `actuate run` and `actuate logs`. Hosted MCP tool errors carry it as `tool.code`, beside the platform's own `RUN_FAILED` (see [tool errors](/docs/guides/connect-your-agent/#tool-errors)).
 
 ## One action per order
 
@@ -157,6 +159,8 @@ const claim = await ctx.step.do("claim-order", async ({ now }) => {
   return "claimed";
 });
 ```
+
+In the example above, this needs an `at INTEGER` column in `refunds`, and the run must update its claimed row at the end (`UPDATE refunds SET status = ... WHERE run_id = ...`) instead of inserting a second one.
 
 Because the step makes no network calls, no other run can claim the same order between the check and the insert. A second call then returns at once instead of waiting for its own approval. Turn the claim into the outcome when the run ends (refunded, declined, or failed so the order can be tried again), and treat a claim older than your longest wait as stale, so a run cancelled while it waited doesn't block the order forever. The [`refund-order` template](/docs/guides/templates/) does all of this.
 

@@ -5,7 +5,7 @@ description: Run an actuator on your own Cloudflare account or any workerd host 
 
 The step engine is open source. `@actuate/runtime` runs one actuator as a Worker plus a SQLite-backed Durable Object, on Cloudflare or on plain `workerd`, with no Actuate account. It is the same engine `actuate dev` runs, and the Actuate repository tests it end to end on `workerd`.
 
-You get durable steps, sleeps, events, approvals and questions, cron schedules, the actuator's SQLite database the [MCP endpoint](/docs/reference/runtime-http/#mcp) and the [runtime HTTP API](/docs/reference/runtime-http/), behind your own `ACTUATE_TOKEN` and `ACTUATE_RUN_TOKEN`. You bring your own provider adapters.
+You get durable steps, sleeps, events, approvals and questions, cron schedules, the actuator's SQLite database, the [MCP endpoint](/docs/reference/runtime-http/#mcp) and the [runtime HTTP API](/docs/reference/runtime-http/), behind your own `ACTUATE_TOKEN` and `ACTUATE_RUN_TOKEN`. You bring your own provider accounts; the open-source adapters in `@actuate/providers` connect them.
 
 You don't get the following, because it is part of the hosted platform:
 
@@ -21,7 +21,7 @@ You don't get the following, because it is part of the hosted platform:
 In your actuator project:
 
 ```bash
-npm install @actuate/sdk @actuate/runtime
+npm install @actuate/sdk @actuate/runtime @actuate/providers
 npm install -D wrangler
 ```
 
@@ -79,7 +79,7 @@ npx wrangler secret put ACTUATE_APPROVAL_SECRET  # optional: generated if unset
 npx wrangler deploy
 ```
 
-The runtime fails closed. Without `ACTUATE_TOKEN` the admin API answers `503`, and without `ACTUATE_WEBHOOK_SECRET` so does `/webhook`. Set `ACTUATE_PUBLIC_URL` (step 3) too, so approval links, payment callbacks and the self-call check use your real origin. Without it, the runtime waits for your first request made with `ACTUATE_TOKEN` to learn the origin, and approval links are relative until then. Don't set `ACTUATE_DEV` in production, because it opens routes whose secret is missing, and it exists only for `actuate dev`. The full list of variables is in the [runtime HTTP API reference](/docs/reference/runtime-http/#environment-variables).
+The runtime fails closed. With neither `ACTUATE_TOKEN` nor `ACTUATE_RUN_TOKEN` set, the admin API answers `503` (with only the run token set, admin routes stay closed with `401` or `403`), and without `ACTUATE_WEBHOOK_SECRET`, `/webhook` answers `503`. Set `ACTUATE_PUBLIC_URL` (step 3) too, so approval links, payment callbacks and the self-call check use your real origin. Without it, the runtime waits for your first request made with `ACTUATE_TOKEN` to learn the origin, and approval links are relative until then. Don't set `ACTUATE_DEV` in production, because it opens routes whose secret is missing, and it exists only for `actuate dev`. The full list of variables is in the [runtime HTTP API reference](/docs/reference/runtime-http/#environment-variables).
 
 `npx wrangler dev` runs the same thing locally.
 
@@ -92,7 +92,7 @@ curl -X POST https://bot.example.com/run \
   -d '{"name":"Aina"}'
 ```
 
-It can also describe the actuator (`GET /`) and read a run (`GET /runs/<runId>`), and nothing else. Keep `ACTUATE_TOKEN` for yourself. It can approve, answer, post events and read tables, so an agent holding it could let its own gated runs through. See [Authentication](/docs/reference/runtime-http/#authentication).
+It can also describe the actuator (`GET /`) and read a run (`GET /runs/<runId>`), do the same over [MCP](/docs/reference/runtime-http/#mcp) (`POST /mcp`), and nothing else. Keep `ACTUATE_TOKEN` for yourself. It can approve, answer, post events and read tables, so an agent holding it could let its own gated runs through. See [Authentication](/docs/reference/runtime-http/#authentication).
 
 ## 5. Providers
 
@@ -280,7 +280,7 @@ const manager = new RunManager({
 });
 
 const { run } = await manager.start({
-  input: { customerName: "Aina", phone: "+60123456789", appointmentIso: "2026-11-05T09:00:00Z" },
+  input: { customerName: "Aina", email: "aina@example.com", contact: "+60123456789", appointmentIso: "2026-11-05T09:00:00Z" },
   trigger: { kind: "api" },
 });
 
@@ -307,7 +307,7 @@ To redact secret config values in your own host, give `RunManager` a `secrets` f
 | `maxEventBytes` | `65536` | Largest event payload, in bytes of JSON. The runtime refuses larger events |
 | `maxPasses` | `10000` | Passes per run before the run fails |
 | `maxLogLinesPerPass` | `100` | Log lines kept per pass |
-| `eventBufferTtlMs` | 7 days | The runtime deletes buffered events older than this when the alarm runs |
+| `eventBufferTtlMs` | 7 days | The runtime deletes buffered events older than this when the alarm runs. `RunManager` only: `createRuntime`'s `guards` doesn't take it |
 
 Two helpers in `@actuate/runtime` 0.3 and later bring your own host closer to the hosted platform:
 

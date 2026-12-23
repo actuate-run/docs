@@ -20,12 +20,12 @@ Zod's error messages are English-only in deployed actuators, because `actuate de
 ### defineActuator
 
 ```ts
-function defineActuator<C, I, O, K extends Capability = never>(
-  definition: ActuatorDefinition<C, I, O, K>,
-): Actuator<C, I, O, K>;
+function defineActuator<C, I, O, K extends Capability = never, P extends Capability = never>(
+  definition: ActuatorDefinition<C, I, O, K, P>,
+): Actuator<C, I, O, K, P>;
 ```
 
-Declares an actuator. The default export of an actuator file must be the result of this call. Validates the definition and throws [`ActuatorError`](#actuatorerror) if `name` is invalid, `description` is empty, a capability is unknown, `"http"` is declared without `http.allow`, or [`idempotencyKey`](#idempotencykey) names a field that isn't a top-level string, number, integer or boolean field of the input schema (or is empty, or lists a field twice). Returns a frozen copy of the definition. TypeScript infers the capability list as a literal type, so `ctx` only has the clients you declared.
+Declares an actuator. The default export of an actuator file must be the result of this call. Validates the definition and throws [`ActuatorError`](#actuatorerror) if `name` is invalid, `description` is empty, a capability is unknown or listed as both required and optional, `"http"` is optional, `"http"` is declared without `http.allow`, or [`idempotencyKey`](#idempotencykey) names a field that isn't a top-level string, number, integer or boolean field of the input schema (or is empty, or lists a field twice). Returns a frozen copy of the definition. TypeScript infers the capability list as a literal type, so `ctx` only has the clients you declared.
 
 ### secret
 
@@ -131,7 +131,7 @@ The reserved `notify` value of [`waitForApproval`](#waitforapprovaloptions) and 
 ### ActuatorDefinition
 
 ```ts
-interface ActuatorDefinition<C, I, O, K extends Capability> {
+interface ActuatorDefinition<C, I, O, K extends Capability, P extends Capability> {
   name: string;
   description: string;
   config?: C;
@@ -213,7 +213,7 @@ See [MCP and OpenAPI](/docs/concepts/mcp-and-openapi/#tool-hints).
 ### Actuator
 
 ```ts
-interface Actuator<C, I, O, K> extends ActuatorDefinition<C, I, O, K> {
+interface Actuator<C, I, O, K extends Capability, P extends Capability> extends ActuatorDefinition<C, I, O, K, P> {
   readonly __actuate: 1;
 }
 ```
@@ -332,14 +332,12 @@ interface Trigger {
   kind: TriggerKind;
   /** The cron expression, for cron triggers. */
   cron?: string;
+  /** The API token or MCP connection that started the run. Hosted platform only. */
+  agent?: { id: string; name: string };
 }
 ```
 
-On the hosted platform, runs started with an API token (over MCP or the gateway's `/a/<id>/run`) also carry `agent: { id: string; name: string }`, which is the ID and name of the token that started the run. The `Trigger` type doesn't declare it yet, so read it with a cast:
-
-```ts
-const agent = (ctx.trigger as { agent?: { id: string; name: string } }).agent;
-```
+On the hosted platform, runs started with an API token (over MCP or the gateway's `/a/<id>/run`) carry `agent`, the ID and name of the token that started the run, never the token itself. Declared from `@actuate/sdk` 0.4.1.
 
 The open-source runtime, `actuate dev`, webhooks and cron never set it. See [Triggers](/docs/concepts/triggers/) and [Agents](/docs/concepts/agents/).
 
@@ -454,7 +452,7 @@ interface WaitForApprovalOptions {
 type ShowInput = "page" | "notify" | false;
 ```
 
-`showInput` says where the person deciding sees what the tool was called with (the stored input, secret config values redacted) beside your `message`. `"page"` (the default): on the link's page, in the approval queue and on the run's page; notifications say to open the link. `"notify"`: in the notification too, after the links. `false`: nowhere. Any other value, `true` included, throws `ActuatorError`. The choice is stored when the wait starts. Self-hosted, the input is the schema's parsed output; on the hosted platform, what the caller sent before zod's defaults and transforms, with undeclared keys listed apart. It is the caller's choice: read it as data. See [what the approver sees](/docs/concepts/approvals/#what-the-approver-sees). Requires `@actuate/sdk` and `@actuate/runtime` 0.7 or later, and on the hosted platform a platform running 0.7.
+`showInput` says where the person deciding sees what the tool was called with (the stored input, secret config values redacted) beside your `message`. `"page"` (the default): on the link's page, in the approval queue and on the run's page; notifications say to open the link. `"notify"`: in the notification too, after the links. `false`: nowhere. Any other value, `true` included, throws `ActuatorError`. The choice is stored when the wait starts. Self-hosted, the input is the schema's parsed output; on the hosted platform, what the caller sent before zod's defaults and transforms, with undeclared keys listed apart. It is the caller's choice: read it as data. See [what the approver sees](/docs/concepts/approvals/#what-the-approver-sees). Requires `@actuate/sdk` and `@actuate/runtime` 0.7 or later.
 
 `notify: "owner"` (reserved, never a default) sends the links to the actuator's owner the way [`ctx.notifyOwner`](#notifyowner) does, with no messaging provider needed. On the hosted platform that is an email to the account, and the account's alert channel when it is Telegram, Slack, Discord or email (never a custom webhook, so the links never reach another agent). Self-hosted, it is the `notifyOwner` notifier given to `createRuntime`, or the worker's console without one. Under `actuate dev`, it is the terminal. When the links can't go out (a daily cap reached), the step still waits, the request is in the approval queue, and the run's log gets a `warn` line. Any other value is a messaging recipient, as before. See [send the links to yourself](/docs/concepts/approvals/#send-the-links-to-yourself).
 
@@ -663,7 +661,7 @@ const booking = await ctx.step.do("book", { retries: 3 }, async () => {
 For an outcome that is not a failure, such as "no such order" or "over the limit", return it in the output instead. A failed run shows as failed and, on the hosted platform, [alerts](/docs/guides/alerts/) the owner. See [errors an agent can act on](/docs/guides/agent-tools/#errors-an-agent-can-act-on).
 
 :::note
-In 0.6.0, `code`, `retryable` and `details` reach callers through the open-source runtime's HTTP API, `actuate dev`, and `actuate run` and `actuate logs`. Hosted MCP tool errors and the dashboard show them once the hosted platform runs 0.6.
+`code`, `retryable` and `details` reach callers through the open-source runtime's HTTP API, `actuate dev`, and `actuate run` and `actuate logs`. On the hosted platform they are in MCP tool errors (as `tool: { code, details }`, with `retryable` beside it) and on the run page.
 :::
 
 ### NotSupportedError
@@ -752,6 +750,8 @@ interface MessagingSendOptions {
   template?: { name: string; language: string; variables?: string[] };
   /** Passed to providers that deduplicate (Resend; Discord with a bot token, for a few minutes; the custom webhook's message ID). Defaults to a key for this call, derived from the step's key. */
   idempotencyKey?: string;
+  /** "none": nobody the text mentions is notified (Discord). Default "users". Other channels ignore it. */
+  mentions?: "users" | "none";
   /** Set only by Actuate's own approval and input notifications; removed from sends your code makes. */
   approval?: ApprovalPrompt;
 }
@@ -796,6 +796,8 @@ interface MessageReceipt {
 `approval` lets a provider render a request as a card with link buttons, as the custom webhook's [approval requests](/docs/guides/custom-webhook/#approval-requests) do. The runtime sets it on the messages it sends for `waitForApproval` and `waitForInput` with a `notify` recipient, and removes it from sends made through `ctx.messaging`, so actuator code can't fake an approval card. Providers that don't know it ignore it, and the text always carries the same links. Requires `@actuate/sdk` and `@actuate/runtime` 0.5 or later. The runtime sets `buttons` only on approvals sent to a `notify` recipient, never on questions or `notify: "owner"`. Telegram, Slack and Discord put it on interactive [approval buttons](/docs/guides/approval-buttons/), and the custom webhook turns it into [`approval.decide`](/docs/guides/approval-buttons/#decide-from-your-own-server). It decides nothing alone, because the provider that sent it must also verify the click.
 
 `input` is set only when the step sets `showInput: "notify"`, read by the runtime from the stored run, never from your code. Render `text` after the links as preformatted, untrusted text: Telegram, Slack and Discord do, within their limits, and the custom webhook sends it as `approval.input`. Requires `@actuate/sdk`, `@actuate/runtime` and `@actuate/providers` 0.7 or later.
+
+The SDK also exports the types chat adapters use for approval buttons: `ProviderReply`, `ButtonActor`, `ButtonClick`, `ClickOutcome` and `ProviderInteractions`. Actuator code never sees them.
 
 ### PaymentProvider
 

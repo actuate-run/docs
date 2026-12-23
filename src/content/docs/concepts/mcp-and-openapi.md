@@ -98,7 +98,7 @@ Hints describe the tool to clients; they don't enforce anything. The schema, you
 
 ## Validation before code runs
 
-The gateway validates arguments against the InputSchema before the actuator wakes. It rejects a call with a missing field, a wrong type or an amount over the `max`, so no run is created and none of your code executes. The model gets a precise error it can correct, instead of a half-executed process, and your agent gets the code `INVALID_ARGUMENTS` with each field and reason in `issues`.
+The gateway validates arguments against the InputSchema before the actuator wakes. It rejects a call with a missing field, a wrong type or an amount over the `max`, so no run is created and none of your code executes. The model gets a precise error it can correct, instead of a half-executed process, and your agent gets the code `INVALID_ARGUMENTS` with each field and reason in `issues`. Rules JSON Schema can't express, such as `.refine()`, are checked when the run starts, so those calls do create a run, which fails.
 
 Put every rule you can into the schema: enums instead of free strings, `min` and `max` on amounts, `regex` on phone numbers. The model cannot call the tool with arguments the schema rejects.
 

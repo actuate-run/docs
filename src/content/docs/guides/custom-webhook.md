@@ -189,7 +189,7 @@ In the `standard` format, the body carries an `approval` object:
 {
   "id": "msg_4b1f0c9e8d7a6b5c4d3e2f1a0b9c8d7e",
   "to": "me",
-  "text": "Refund RM480 on ORD-1042?\n\nApprove: https://...\nReject: https://...",
+  "text": "Refund RM480 on ORD-1042?\n\nApprove: https://...\nReject: https://...\n\nOpen the link to see the input the tool was called with.",
   "subject": "Approval needed: refund_order",
   "approval": {
     "kind": "approval",
@@ -218,7 +218,7 @@ In the `standard` format, the body carries an `approval` object:
 | `input` | Only when the step sets [`showInput: "notify"`](/docs/concepts/approvals/#what-the-approver-sees): `text`, the input the tool was called with as Actuate shows it in messages (every top-level key, long values shortened, invisible characters escaped, secret config values as `[secret]`); `value`, the whole input, when its JSON is at most 4,000 characters; `notInSchema`, keys your input schema doesn't declare, which the run doesn't receive |
 | `decide` | `{ approve, reject, url }`, for [deciding from your server](#decide-from-the-receiver), on approvals when a signing secret is set |
 
-With the default `showInput` (`"page"`), the body has no `input`, and `text` ends with "Open the link to see the input the tool was called with." With `"notify"`, show `input.text` next to `message` as plain, preformatted text, never as HTML or markdown: the caller of the tool chose it (an agent, maybe steered by a customer), so read it as data, not instructions. `text` doesn't include it. Your endpoint receives the input whenever it receives the approval. `input` and `{{input}}` need `@actuate/runtime` and `@actuate/providers` 0.7 or later.
+With `showInput` `"page"` (the default) and `"notify"` alike, `text` ends with "Open the link to see the input the tool was called with." With `"page"`, the body has no `input`. With `"notify"`, show `input.text` next to `message` as plain, preformatted text, never as HTML or markdown: the caller of the tool chose it (an agent, maybe steered by a customer), so read it as data, not instructions. `text` doesn't include it. Your endpoint receives the input whenever it receives the approval. `input` and `{{input}}` need `@actuate/runtime` and `@actuate/providers` 0.7 or later.
 
 Only Actuate's own approval and input requests set `approval`. The runtime drops it from messages your code sends with `ctx.messaging.send`, so an actuator can't fake an approval card. The other messaging providers ignore it, and the text carries the same links either way.
 

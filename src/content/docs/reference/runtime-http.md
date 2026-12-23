@@ -106,14 +106,14 @@ On the hosted platform, run records also have `version` and, for runs an API tok
 
 `GET /approve?token=<token>` returns the HTML form for the link. It changes nothing.
 
-- An **approval** link shows the decision ("Approve “manager-ok”"), the step's `message`, the input the tool was called with, an optional note box and one button.
-- An **input** link (from [`waitForInput`](/docs/concepts/approvals/#asking-for-input)) shows the prompt, the input the tool was called with and a text box pre-filled with `initial`, limited to `maxLength`.
+- An **approval** link shows the decision ("Approve “manager-ok”"), the step's `message`, the input the tool was called with, an optional note box, an optional name field and one button.
+- An **input** link (from [`waitForInput`](/docs/concepts/approvals/#asking-for-input)) shows the prompt, the input the tool was called with and a text box pre-filled with `initial`, limited to `maxLength`, and an optional name field.
 - The input is every top-level key on its own line (up to 40), each value shortened on its own, control and invisible characters as `\u` escapes, secret config values as `[secret]`, with a note to read it as data. A step with `showInput: false` shows none. See [what the approver sees](/docs/concepts/approvals/#what-the-approver-sees).
 - An invalid, expired or already used link shows "Link expired".
 
 The runtime sends both with `Cache-Control: no-store`, `X-Frame-Options: DENY` and a Content-Security-Policy that forbids framing, so the token in the link isn't cached and the page can't be embedded in another site.
 
-`POST /approve` takes a form-encoded body (at most 64 KiB) with `token`, plus `note` for an approval or `text` for an input answer. It records the decision or answer and resumes the run. It returns an HTML page and status `200` on success, or `410` when the token is invalid, expired or already used, or the answer is empty or longer than `maxLength`. Links are single use. Once a step is decided or answered, its links return `410`. See [Human approvals and input](/docs/concepts/approvals/).
+`POST /approve` takes a form-encoded body (at most 256 KiB) with `token`, plus `note` for an approval or `text` for an input answer, and optionally `by`, the name the person typed. It records the decision or answer and resumes the run. It returns an HTML page and status `200` on success, or `410` when the token is invalid, expired or already used, or the answer is empty or longer than `maxLength`. Links are single use. Once a step is decided or answered, its links return `410`. See [Human approvals and input](/docs/concepts/approvals/).
 
 ## Webhook
 
@@ -279,7 +279,7 @@ An unknown table returns `404 {"error":"Unknown table"}`. Tables are your own da
 | --- | --- |
 | `ACTUATE_CONFIG` | JSON object of configuration, validated against the actuator's `config` schema. Default `{}`. Invalid JSON or values set `configError` and fail every run. The routes [redact](#secret-values) the values of `secret()` fields from everything they return. Set it with `wrangler secret put` when it holds one |
 | `ACTUATE_TOKEN` | The owner's bearer token, for every admin and run route. Keep it for yourself and your dashboards, and never give it to an agent. When it is unset (and `ACTUATE_RUN_TOKEN` is unset too), admin routes answer `503` |
-| `ACTUATE_RUN_TOKEN` | Bearer token for an agent, for `GET /`, `POST /run` and `GET /runs/:runId` only. Every other route answers it with `403` |
+| `ACTUATE_RUN_TOKEN` | Bearer token for an agent, for `GET /`, `POST /run`, `GET /runs/:runId` and `POST /mcp` only. Every other route that needs a token answers it with `403` |
 | `ACTUATE_WEBHOOK_SECRET` | Secret for `POST /webhook`. It signs the body (`X-Hub-Signature-256`), or is sent as `x-actuate-secret` (or the deprecated `?secret=`). It is required to accept webhooks. When it is unset, `/webhook` answers `503` |
 | `ACTUATE_APPROVAL_SECRET` | HMAC secret for approval links. If it is unset, the runtime generates one on first start and keeps it in the Durable Object's storage |
 | `ACTUATE_PUBLIC_URL` | Public origin used in approval links, provider callback URLs and the self-call check, for example `https://bot.example.com`. **Set it in production.** If it is unset, the runtime uses and remembers the origin of the first request made with `ACTUATE_TOKEN` (under `actuate dev`, the first request to localhost). Until then, approval links are relative and the runtime logs a warning. A request from anyone else never sets it, so a forged `Host` header can't redirect approval links |

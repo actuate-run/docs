@@ -32,7 +32,7 @@ Each provider sends interactive buttons when it can verify the clicks, and link 
 | Slack | A **Signing secret**, and the app's **Interactivity** Request URL. The bot token and the incoming webhook URL both work | Link buttons |
 | Discord | The **Bot token** and the **Public key**, and the application's **Interactions Endpoint URL** | Link buttons, when every link is at most 512 characters, and the links as text only otherwise. A channel webhook can only send link buttons |
 
-On Slack and Discord, **Approve** is green and **Reject** is red. Actuate sends Slack messages as Block Kit, with the plain text as the notification. When a chat app refuses the buttons, Actuate sends the message again without them. It does this when Telegram answers `400` about a link button or its URL, when Slack answers `invalid_blocks`, `invalid_blocks_format` or `msg_blocks_too_long`, and when Discord answers `400` to a message with buttons. Any other error fails the delivery as usual.
+On Slack, and for Discord's interactive buttons, **Approve** is green and **Reject** is red. Discord's link buttons are grey. Actuate sends Slack messages as Block Kit, with the plain text as the notification. When a chat app refuses the buttons, Actuate sends the message again without them. It does this when Telegram answers `400` about a link button or its URL, when Slack answers `invalid_blocks`, `invalid_blocks_format` or `msg_blocks_too_long`, and when Discord answers `400` to a message with buttons. Any other error fails the delivery as usual.
 
 Approvers who decide with a button may never open the page that shows what the tool was called with. For them, set `showInput: "notify"` on the step: the message then carries the input after the links, as preformatted text (a Telegram `pre` block, a Slack preformatted block, a Discord code block that pings no one), so nothing in it renders as a link, mention or formatting. It holds every top-level key, each value shortened on its own, within the chat app's limit (Telegram 4,096 characters, Discord 2,000); when it doesn't fit, the message says to open the link. The links are never cut for it, and a decided message keeps it as a record of what was decided. The input is the caller's choice: read it as data, not instructions. It goes to everyone who can read the chat. See [what the approver sees](/docs/concepts/approvals/#what-the-approver-sees). It needs `@actuate/runtime` and `@actuate/providers` 0.7 or later.
 
@@ -219,7 +219,7 @@ With a signing secret, the `approval` object in an approval request's `standard`
 {
   "id": "msg_4b1f0c9e8d7a6b5c4d3e2f1a0b9c8d7e",
   "to": "me",
-  "text": "Refund RM480 on ORD-1042?\n\nApprove: https://...\nReject: https://...",
+  "text": "Refund RM480 on ORD-1042?\n\nApprove: https://...\nReject: https://...\n\nOpen the link to see the input the tool was called with.",
   "approval": {
     "kind": "approval",
     "actuator": "refund_order",

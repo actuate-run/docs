@@ -70,7 +70,7 @@ The isolate's environment contains only your declared capability clients. There 
 - A [retry](/docs/guides/retry-and-rollback/) from the failed step, each run in a bulk retry, and **Run again** each count as one run, against runs per month and the run rate. A rollback counts as a deploy (see [deploy budget](#deploy-budget)).
 - The platform emails [alerts](/docs/guides/alerts/) on every plan, and Maker and Agency can also send them to one of your messaging channels (on the Sandbox, alerts stay email-only, even with a Telegram provider). Alert emails (test alerts included) are capped per day (UTC). The last one says so, and alerts after it still reach your messaging channel and the dashboard. The platform keeps [agent analytics](/docs/concepts/agents/#analytics) for the period above.
 - A run finishes on the version it started on (see [version pinning](/docs/guides/retry-and-rollback/#runs-stay-on-their-version)). Each day an earlier version has runs waking next to the current one counts once against the monthly allowance above (a rollback to the same code doesn't count). After that, those runs fail with a message saying so, and a retry moves them to the current version. Runs on the current version are never affected.
-- Agency also adds client portals, the approval queue, a white-label domain (portals, webhook URLs, provider callbacks and approval links on your own domain), and Excel and SQLite exports. None of that is built, and you can't buy it yet. If you run actuators for several clients, [write to us](mailto:support@actuate.run) and say what you need.
+- Agency also adds client portals, a white-label domain (portals, webhook URLs, provider callbacks and approval links on your own domain) and Excel exports. None of that is built, and you can't buy it yet. If you run actuators for several clients, [write to us](mailto:support@actuate.run) and say what you need.
 
 ### Deploy budget
 
@@ -80,6 +80,7 @@ The isolate's environment contains only your declared capability clients. There 
 
 - Every bundle `actuate deploy` (or `POST /v1/actuators/deploy`) uploads. That includes an upload the platform then refuses: a bundle that doesn't load, a failed [deploy check](/docs/reference/cli/#the-deploy-checks), a capability your plan doesn't have, a provider you haven't set up, one actuator too many. The platform counts the attempt before it loads the bundle, because loading it is what costs.
 - A [rollback](/docs/guides/retry-and-rollback/), once it passes its checks.
+- A deploy an agent proposes through the [builder](/docs/guides/build-with-an-agent/), once when it is proposed and once each time you approve it, so usually two in all. Source that fails the builder's own checks is not proposed and uses none.
 
 **Doesn't count:**
 

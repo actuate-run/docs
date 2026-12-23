@@ -122,7 +122,7 @@ Replace the project's `actuator.ts` with the file above, then run `npx actuate d
 To skip the typing, start from the finished template instead, which comes with its own tests: `npm create actuate deposit-bot -- --template deposit-reminder`. It is a fuller version of this actuator, with a few more steps.
 
 :::note
-If you reuse the Quickstart project instead, stop `actuate dev` and delete its `.actuate/state` folder first. Its database already applied migration 0 (`CREATE TABLE greetings`), and [Actuate tracks migrations by index](/docs/concepts/database/#migrations), so `CREATE TABLE bookings` would never run and the first run would fail with `no such table: bookings`. Runs still waiting from the old code would also replay against the new file and fail.
+If you reuse the Quickstart project instead, stop `actuate dev` before you replace the file, then start it again. Each actuator name gets its own local database, so this one starts empty. If you swap the file while `actuate dev` is running, it keeps the `hello` database, where [migration 0 has already been applied](/docs/concepts/database/#migrations), and the first run fails with `no such table: bookings`.
 :::
 
 ```bash

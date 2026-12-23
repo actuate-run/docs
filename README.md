@@ -8,7 +8,7 @@ The site is built with [Astro Starlight](https://starlight.astro.build). Pages a
 
 ## Run it locally
 
-You need Node.js 22 and pnpm 10.
+You need Node.js 22.23.4 or later and pnpm 10.
 
 ```bash
 pnpm install

@@ -3,7 +3,7 @@ title: Quickstart
 description: Create an actuator, run it locally, watch it sleep and wake, and deploy it.
 ---
 
-You need Node.js 22.13 or later, and no account until you deploy.
+You need Node.js 22.19 or later, and no account until you deploy.
 
 ## Try it in two minutes
 

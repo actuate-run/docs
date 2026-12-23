@@ -18,12 +18,12 @@ https://api.actuate.run/build/mcp
 In Claude, on the web or in the desktop app, add it as a custom connector. In Claude Code:
 
 ```bash
-claude mcp add --transport http actuate https://api.actuate.run/build/mcp
+claude mcp add --transport http actuate-builder https://api.actuate.run/build/mcp
 ```
 
-Then run `/mcp` in Claude Code and choose **Authenticate**. The sign-in page says what you are allowing: the agent can read your actuators' names, descriptions and source code, and propose deploys. It can't approve anything, start or read runs, change settings, or see your tables, secrets and tokens.
+Then run `/mcp` in Claude Code, pick `actuate-builder` and choose **Authenticate**. The sign-in page says what you are allowing: the agent can read your actuators' names, descriptions and source code, and propose deploys. It can't approve anything, start or read runs, change settings, or see your tables, secrets and tokens.
 
-This connection is separate from [the one that runs your tools](/docs/guides/connect-your-agent/). Neither works in place of the other, so in the end you connect two things: the builder, and what it built. Claude's free plan allows one custom connector at a time. There, use Claude Code, a paid Claude plan, or swap the builder for your tools once they are deployed. Revoke it under API tokens in Settings, where it is marked **builder**.
+This connection is separate from [the one that runs your tools](/docs/guides/connect-your-agent/). Neither works in place of the other, so in the end you connect two things: the builder, and what it built. Claude's free plan allows one custom connector at a time. There, swap the builder for your tools once they are deployed, or use a paid Claude plan or Claude Code (which needs a paid plan or a Console account). Revoke it under API tokens in Settings, where it is marked **builder**.
 
 ## Ask for something
 
@@ -40,7 +40,7 @@ The page shows:
 - **Its approval steps.** If a new version has fewer than the live one, the page says so in red.
 - **The code**, as a diff when the live version was also built here. Versions deployed with the CLI have no source to compare with.
 
-**Approve and deploy** makes it live. **Reject** tells the agent no, and it can read your note, so say what to change. Proposals expire after 7 days, and a newer one for the same actuator replaces the one that was waiting.
+**Approve and deploy** (for a new version, **Approve and replace** with the live version's number) makes it live. **Reject** tells the agent no, and it can read your note, so say what to change. Proposals expire after 7 days, and a newer one for the same actuator replaces the one that was waiting.
 
 What you approve is what runs. Actuate compiles the bundle from the source on the page, and refuses the approval if the actuator changed after you opened it, or if the code no longer describes itself as it did when you reviewed it. Code with invisible or text-direction characters, which can make it read differently from how it runs, is refused before it reaches you.
 
@@ -48,7 +48,7 @@ What you approve is what runs. Actuate compiles the bundle from the source on th
 The checks catch replay mistakes and disguised text. They don't judge intent. Read the code as you would a pull request from someone you don't know, above all when it handles money, messages customers or calls a new host.
 :::
 
-If the actuator needs a provider you haven't set up, the page says which, and you can approve once it is there. Values for its configuration, including secrets, are yours to fill in afterwards, on the actuator's Config tab.
+If the actuator needs a provider you haven't set up, or a plan you aren't on (payments and LLMs need Maker), the page says so, and you can approve once that is sorted. Values for its configuration, including secrets, are yours to fill in afterwards, on the actuator's Config tab.
 
 ## Limits
 
