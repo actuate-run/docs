@@ -60,7 +60,8 @@ export default defineActuator({
     // Hard cap, in code.
     if (input.amount > config.maxRefundRM) return { status: "OVER_LIMIT" as const };
 
-    // The order and the paid amount come from your data, not from the model.
+    // The order and the paid amount come from your data, not from the model. Fill `orders` from your shop's webhook,
+    // as the order-status template does, or look the order up in your own API here.
     const order = await ctx.step.do("load-order", () =>
       ctx.db.first<{ bill_id: string; amount: number }>("SELECT bill_id, amount FROM orders WHERE id = ?", [input.orderId]),
     );
@@ -81,9 +82,10 @@ export default defineActuator({
       }
     }
 
-    // Exactly once, with the provider's idempotency key as a backstop.
-    const refund = await ctx.step.do("refund", ({ idempotencyKey }) =>
-      ctx.payment.refund({ billId: order.bill_id, amount: input.amount, reason: input.reason, idempotencyKey }),
+    // A finished step never runs again. If this one is cut off after the refund went through, it does run again: the key
+    // lets Stripe see a repeat for a day, also when you retry the failed run yourself.
+    const refund = await ctx.step.do("refund", () =>
+      ctx.payment.refund({ billId: order.bill_id, amount: input.amount, reason: input.reason, idempotencyKey: `refund:${input.orderId}` }),
     );
 
     await ctx.step.do("audit-refunded", () =>

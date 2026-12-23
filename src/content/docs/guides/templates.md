@@ -43,7 +43,7 @@ These are actuators that webhooks and cron schedules start.
 | --- | --- | --- |
 | `deposit-reminder` | Holds a booking, sends a deposit payment link, reminds if unpaid, confirms on payment. [Your first actuator](/docs/getting-started/first-actuator/) builds a similar bot step by step | payment, messaging |
 | `support-escalation` | Triages support messages with an LLM, and caps refunds in code, with an approval gate above a threshold | llm, messaging, payment |
-| `payment-reconciler` | Records payment webhooks exactly once in SQLite and flags amounts that don't match | messaging (optional) |
+| `payment-reconciler` | Records each payment webhook once in SQLite, however often it is sent, and flags amounts that don't match | messaging (optional) |
 | `github-release-telegram` | Posts a Telegram message when a GitHub release is published | messaging |
 | `daily-report` | Collects events during the day and sends a morning summary on a cron | messaging |
 | `find-missing-orders` | Finds WooCommerce orders that never reached Airtable every morning, and adds them after a person says yes | http |

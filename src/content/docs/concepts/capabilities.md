@@ -120,7 +120,7 @@ Without the app secret, secret token or signing secret, Actuate ignores inbound 
 const bill = await ctx.step.do("create-bill", () =>
   ctx.payment.createBill({
     amount: 50,                 // major units: RM 50.00
-    currency: "MYR",            // default "MYR"
+    currency: "MYR",            // required: there is no default
     referenceId: bookingId,     // comes back as the event payment.<referenceId>
     description: "Deposit",
     customer: { name: input.customerName, phone: input.phone },
@@ -135,7 +135,7 @@ const bill = await ctx.step.do("create-bill", () =>
 | `getBill(id)` | Look up a bill's current status: `pending`, `paid`, `failed`, `expired` or `refunded` |
 | `refund(request)` | Refund a paid bill in full, or in part with `amount`. Billplz and ToyyibPay have no refund API, so there it throws [`NotSupportedError`](/docs/reference/sdk/#notsupportederror), which fails the step without retrying. It is always defined, so `ctx.payment.refund?.(...)` doesn't detect such a provider; see [`PaymentProvider`](/docs/reference/sdk/#paymentprovider) for how to fall back |
 
-`amount` is always in major units. Other `createBill` fields are `returnUrl` (where the payer goes after paying) and `idempotencyKey`.
+`amount` is always in major units. `currency` is required from 0.9; before, a bill that named none was charged in ringgit, on Stripe too. Other `createBill` fields are `returnUrl` (where the payer goes after paying) and `idempotencyKey`.
 
 `createBill` and `refund` requests get an idempotency key when you leave it out: `<runId>:<step>:createBill:<n>` or `<runId>:<step>:refund:<n>`, where `n` counts that method's calls in the step from 0. Stripe uses it, so a retried step gets the first checkout session or refund back instead of a second one. Chip, ToyyibPay and Billplz have no idempotency key, so a retried `createBill` there can make a second, unpaid bill, and a retried partial refund at Chip can refund twice. See [Deduplication by provider](#deduplication-by-provider).
 

@@ -31,7 +31,7 @@ The isolate's environment contains only your declared capability clients. There 
 
 ## Plans
 
-| | Sandbox | Maker | Agency (later) |
+| | Sandbox | Maker | Agency (not on sale) |
 | --- | --- | --- | --- |
 | Actuators | 2 | 15 | 50, grouped by client |
 | Runs per month | 1,000 | 100,000 | 500,000 |
@@ -61,7 +61,7 @@ The isolate's environment contains only your declared capability clients. There 
 
 - **Runs** count every run, including cron runs. On the Sandbox, a run a [cron schedule](/docs/concepts/triggers/#cron) starts counts against the month's 750 scheduled runs first, and against runs once those are used. Runs started any other way never use them. **Passes** count the first pass of a run and every wake-up after it. A pass that runs or waits longer than 5 seconds (on a slow API or LLM call) counts one more for every further 5 seconds, so a pass of 12 seconds counts as 3. The run page shows them next to the passes, as "+N for long passes". This counts toward the monthly budget only, not the passes per run. **Rows written** and **rows read** count every billed SQLite row your actuators write or read, journal included. **Outbound HTTP requests** count every `ctx.http` call. Provider calls (messaging, payment, LLM) do not count.
 - The platform checks the SQLite total when a run starts, and the per-actuator size before each run and after every statement.
-- The free Sandbox can send messages through two providers only: a [Telegram bot](/docs/concepts/capabilities/#bring-your-own-credentials) and a [custom webhook](/docs/guides/custom-webhook/). It has no WhatsApp, Slack, Discord or email (Resend) messaging, and no payment or LLM providers. Settings → Providers in the dashboard refuses the others with `402`, and so does the deploy for an actuator that declares `payment` or `llm`.
+- The free Sandbox can send messages through two providers only: a [Telegram bot](/docs/concepts/capabilities/#bring-your-own-credentials) and a [custom webhook](/docs/guides/custom-webhook/). It has no WhatsApp, Slack, Discord or email (Resend) messaging, and no payment or LLM providers. Your code may still call any API it declares in `http.allow` through `ctx.http`, a payment or LLM one included, with a key you keep in a [`secret`](/docs/reference/sdk/#secret) config field: what the paid plan adds is the built-in provider, with its keys against repeats and its payment events. Settings → Providers in the dashboard refuses the others with `402`, and so does the deploy for an actuator that declares `payment` or `llm`.
 - **Messages sent per UTC day** count every message sent through your messaging providers, from all your actuators and on every channel: `ctx.messaging.send` and the approval and input links sent with `notify: "<recipient>"`. Links sent with `notify: "owner"` go by email and don't count. A send counts even if it then fails, including one the provider refuses before sending (an empty chat ID, say): check recipients before you send. A send the cap refuses doesn't count. Once the day's messages are used up, `ctx.messaging.send` throws `The Sandbox plan sends at most 50 messages a day, and today's are used up. Sending works again at 00:00 UTC (…)`, and an approval or input request is not sent: the run's log says why, the run still waits, and you can decide it on the dashboard's Approvals page. A step with `retries` retries as usual; a retry after 00:00 UTC sends. **Settings → Plan** shows "Messages today".
 - If you move from Maker to the Sandbox with another messaging provider configured (say Slack), it stays configured, but sending through it fails until you upgrade again or remove it. When it is your default channel, make Telegram or your custom webhook the default under **Settings → Providers**. A deploy needs a Telegram or custom webhook provider for an actuator that declares `messaging`.
 - The run rate is a sliding window per account.
@@ -70,7 +70,7 @@ The isolate's environment contains only your declared capability clients. There 
 - A [retry](/docs/guides/retry-and-rollback/) from the failed step, each run in a bulk retry, and **Run again** each count as one run, against runs per month and the run rate. A rollback counts as a deploy (see [deploy budget](#deploy-budget)).
 - The platform emails [alerts](/docs/guides/alerts/) on every plan, and Maker and Agency can also send them to one of your messaging channels (on the Sandbox, alerts stay email-only, even with a Telegram provider). Alert emails (test alerts included) are capped per day (UTC). The last one says so, and alerts after it still reach your messaging channel and the dashboard. The platform keeps [agent analytics](/docs/concepts/agents/#analytics) for the period above.
 - A run finishes on the version it started on (see [version pinning](/docs/guides/retry-and-rollback/#runs-stay-on-their-version)). Each day an earlier version has runs waking next to the current one counts once against the monthly allowance above (a rollback to the same code doesn't count). After that, those runs fail with a message saying so, and a retry moves them to the current version. Runs on the current version are never affected.
-- Agency also adds client portals, the approval queue, a white-label domain (portals, webhook URLs, provider callbacks and approval links on your own domain), and Excel and SQLite exports. It arrives with Stage 2.
+- Agency also adds client portals, the approval queue, a white-label domain (portals, webhook URLs, provider callbacks and approval links on your own domain), and Excel and SQLite exports. None of that is built, and you can't buy it yet. If you run actuators for several clients, [write to us](mailto:support@actuate.run) and say what you need.
 
 ### Deploy budget
 
@@ -113,8 +113,8 @@ You can hit most of these locally first. With `@actuate/cli` 0.3 or later, `actu
 
 | Situation | What happens |
 | --- | --- |
-| Monthly runs used up | New runs are refused and waiting runs pause until the monthly reset. No run is lost. On the Sandbox, runs your schedules start keep starting and running until the month's 750 scheduled runs are used too |
-| Monthly passes, rows written, rows read or HTTP requests used up (sleep loops, event storms, heavy queries, request floods) | Passes wait until the monthly reset. No run is lost |
+| Monthly runs used up | New runs are refused and waiting runs pause until the monthly reset, then carry on, perhaps late. A webhook that is refused is not kept: its sender has to send it again. On the Sandbox, runs your schedules start keep starting and running until the month's 750 scheduled runs are used too |
+| Monthly passes, rows written, rows read or HTTP requests used up (sleep loops, event storms, heavy queries, request floods) | Passes wait until the monthly reset, then runs carry on, perhaps late |
 | One run loops forever | It fails after the plan's passes per run |
 | One pass does too much host work | A pass may run at most 1,000 database statements (each statement in a `ctx.db.batch` or `commitWithStep` counts as one), write 1,000 steps, write 20,000 rows, read 5,000,000 rows, make 50 HTTP requests, and take 30 seconds of wall time. After a pass ends, its database and provider clients stop working, even if your code is still running |
 | Passes keep exceeding the CPU limit | The host cuts short a pass whose work exceeds its CPU limit, and the pass still counts against your budgets. After 3 in a row the platform pauses the actuator, with the reason shown in the dashboard. Fix it and resume. Deploying or resuming starts the count again |

@@ -44,7 +44,7 @@ export default defineActuator({
     });
 
     const payUrl = await ctx.step.do("send-link", async () => {
-      const bill = await ctx.payment.createBill({ amount: config.depositAmountRM, referenceId: bookingId });
+      const bill = await ctx.payment.createBill({ amount: config.depositAmountRM, currency: "MYR", referenceId: bookingId });
       await ctx.messaging.send(
         input.contact,
         `Hi ${input.customerName}, confirm your ${config.businessName} booking with a RM${config.depositAmountRM} deposit: ${bill.url}`,
@@ -93,7 +93,7 @@ The runtime replays `run` from the top every time the run wakes. Each `ctx.step.
 
 Two details matter here:
 
-- `createBill` takes `amount` in major units (50 means RM 50.00) and returns a `Bill` with `id`, `url` and `status`. The step returns `bill.url`, so the reminder can reuse the same link without creating a second bill.
+- `createBill` takes `amount` in major units (50 means RM 50.00) and the `currency` to charge in, and returns a `Bill` with `id`, `url` and `status`. The step returns `bill.url`, so the reminder can reuse the same link without creating a second bill.
 - Provider calls must happen inside `ctx.step.do`. Calling `ctx.messaging.send` directly in `run` throws, because it would send again on every replay.
 
 ### Waiting for the payment

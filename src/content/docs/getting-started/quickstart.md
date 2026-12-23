@@ -3,20 +3,60 @@ title: Quickstart
 description: Create an actuator, run it locally, watch it sleep and wake, and deploy it.
 ---
 
-You need Node.js 22.13 or later. This takes five minutes, and you don't need an account until the last step.
+You need Node.js 22.13 or later, and no account until you deploy.
+
+## Try it in two minutes
+
+This makes a tool that changes one field on a customer's record, after you say yes. It starts with a made-up customer, number 812, so there is nothing to set up.
+
+```bash
+npm create actuate my-bot -- --template fix-record
+cd my-bot
+npm install
+npx actuate dev
+```
+
+The first `--` matters: without it, npm keeps `--template` for itself. In a second terminal, give the tool to Claude Code (or any MCP client on your computer that takes a URL):
+
+```bash
+claude mcp add --transport http fix_customer_record http://localhost:8787/mcp
+```
+
+Then ask: *Customer 812 paid by bank transfer, move them to pro.* Claude calls the tool, and is told that a person has to decide. The question appears in the `actuate dev` terminal, where the hosted platform would email it to you:
+
+```text
+Customer 812, plan:
+free → pro
+
+Paid by bank transfer
+
+Approve: http://localhost:8787/approve?token=...
+Reject: http://localhost:8787/approve?token=...
+```
+
+Open the first link and click **Approve**. You can stop `actuate dev` and start it again before you do: the run is still waiting. `npx actuate logs --local` lists the run, and `curl 'localhost:8787/tables/changes?format=csv'` shows what it changed, with the old value:
+
+```text
+run_id,customer,field,old,new,reason,note,at
+run_01a2a38830c68a9c069411f49ac0,812,plan,free,pro,Paid by bank transfer,,1798039956916
+```
+
+To point it at your own Supabase table, see the README in the project. The rest of this page writes a smaller tool from the start and explains each part.
 
 ## 1. Create a project
 
+Stop the first one if it is still running, then, in another folder:
+
 ```bash
-npm create actuate my-bot
-cd my-bot
+npm create actuate hello-bot
+cd hello-bot
 npm install
 ```
 
 This writes a `hello` starter:
 
 ```text
-my-bot/
+hello-bot/
 ├─ actuator.ts           your actuator
 ├─ actuator.test.ts      its tests, run by npx actuate test
 ├─ AGENTS.md             instructions for your coding agent
@@ -68,7 +108,7 @@ export default defineActuator({
 });
 ```
 
-To start from a template instead, pass its name after `--`: `npm create actuate my-bot -- --template deposit-reminder`. The `--` matters: without it, npm keeps `--template` for itself. `deposit-reminder`, `refund-order` and `support-escalation` take payments, so deploying them needs the Maker plan; the other eight templates deploy on the free Sandbox, and all of them run locally without an account. See [Templates](/docs/guides/templates/).
+`deposit-reminder`, `refund-order` and `support-escalation` take payments, so deploying them needs the Maker plan. The other templates deploy on the free Sandbox, and all of them run locally without an account. See [Templates](/docs/guides/templates/).
 
 ## 2. Run it locally
 

@@ -23,7 +23,7 @@ claude mcp add --transport http actuate https://api.actuate.run/build/mcp
 
 Then run `/mcp` in Claude Code and choose **Authenticate**. The sign-in page says what you are allowing: the agent can read your actuators' names, descriptions and source code, and propose deploys. It can't approve anything, start or read runs, change settings, or see your tables, secrets and tokens.
 
-This connection is separate from [the one that runs your tools](/docs/guides/connect-your-agent/). Neither works in place of the other. Revoke it under API tokens in Settings, where it is marked **builder**.
+This connection is separate from [the one that runs your tools](/docs/guides/connect-your-agent/). Neither works in place of the other, so in the end you connect two things: the builder, and what it built. Claude's free plan allows one custom connector at a time. There, use Claude Code, a paid Claude plan, or swap the builder for your tools once they are deployed. Revoke it under API tokens in Settings, where it is marked **builder**.
 
 ## Ask for something
 

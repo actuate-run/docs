@@ -56,6 +56,7 @@ When the approver opens a link:
 
 - **`GET` shows a confirmation page** with your `message`, the [input the tool was called with](#what-the-approver-sees), an optional note box and a single button. Opening the link decides nothing, so chat-app link previews and email security scanners that fetch URLs can never approve a refund by accident.
 - **Clicking the button sends a `POST`** that applies the decision with the note, records it in the journal and resumes the run.
+- **The agent that made the call never sees the links.** It gets a receipt saying a person has to decide. The exception is an agent that can run commands on a computer where the CLI is signed in: see [an agent with your terminal](/docs/guides/connect-your-agent/#an-agent-with-your-terminal-is-you).
 - **Links are single use.** Once a step has a decision, both links stop working. Opening one shows "Link expired", and the runtime refuses a post to one. Expired or tampered links behave the same. Either way nothing changes.
 
 You cannot post approval decisions as ordinary events. Event keys for approvals are reserved, and the events endpoint refuses them.

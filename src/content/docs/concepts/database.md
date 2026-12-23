@@ -94,7 +94,7 @@ A batch is atomic on its own, not together with the step around it. If the step 
 
 ```ts
 await ctx.step.do("charge", async () => {
-  const bill = await ctx.payment.createBill({ amount: input.amount, referenceId: ctx.runId });
+  const bill = await ctx.payment.createBill({ amount: input.amount, currency: "MYR", referenceId: ctx.runId });
   ctx.db.commitWithStep([
     ctx.db.statement`INSERT INTO bills (id, booking_id, url) VALUES (${bill.id}, ${input.bookingId}, ${bill.url})`,
     ctx.db.statement`UPDATE bookings SET status = 'BILLED' WHERE id = ${input.bookingId}`,

@@ -6,7 +6,7 @@ description: On the hosted platform each run stays on the version it started on.
 Something broke in production. A provider was down, or your code had a bug. On the hosted platform you can fix it without losing the runs it hit:
 
 1. **Deploy a fix.** Runs already in flight keep running the version they started on.
-2. **Retry the failed runs** from the step that failed, on the new version. Steps that completed don't run again, so a payment made in a completed step is not charged twice.
+2. **Retry the failed runs** from the step that failed, on the new version. Steps that completed don't run again, so a payment made in a completed step is not charged twice. The step that failed does run again: if it had already paid or sent something before it failed, look at the provider first.
 3. Or, if the new version is the problem, **roll back** to an earlier one.
 
 All of this is hosted only. In `actuate dev` and a [self-hosted runtime](/docs/guides/self-hosting/) a deploy replaces the code for every run, including runs that are sleeping or waiting, and there is no retry or rollback.
@@ -42,6 +42,8 @@ Replay finds a completed step's result by its name. If your fix renames a step t
 ## Retry many runs
 
 After deploying a fix for something that hit many runs, open the **Runs** tab, filter by **Failed**, and click **Retry failed runs**. Choose how far back to go (the last hour, 24 hours or 7 days). The platform retries each run that failed in that window as above, oldest first, up to 100 at a time. Click **Retry again** while it says more remain. Each retry counts as a run, and the batch stops early, with the reason, if the run budget runs out.
+
+An actuator that declares the `payment` capability can't be retried this way. A payment or refund that went through before its step failed would be made again, for every run at once. Check each run at the payment provider and retry it from its own page. The API answers `409` with the code `RETRY_ONE_AT_A_TIME`.
 
 A bulk retry skips runs that were already retried on the current version, so a run that fails again after its retry isn't picked up again by **Retry again**. If your fix didn't work, deploy another. After that deploy, the same bulk retry picks those runs up again.
 

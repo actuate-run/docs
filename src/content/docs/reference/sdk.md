@@ -809,8 +809,8 @@ interface PaymentProvider {
 interface CreateBillRequest {
   /** Amount in major units, e.g. 50 for RM 50.00. */
   amount: number;
-  /** ISO 4217 code. Defaults to "MYR". */
-  currency?: string;
+  /** ISO 4217 code, such as "USD" or "MYR". Required from 0.9: there is no default. */
+  currency: string;
   /** Your own reference. The payment webhook carries it back as event `payment.<referenceId>`. */
   referenceId: string;
   description?: string;

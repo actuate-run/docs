@@ -92,6 +92,10 @@ Sign-in is part of the hosted platform. The [open-source runtime](/docs/guides/s
 
 Create an **agent token** in the dashboard under API tokens in Settings. Agent tokens are run-scoped, and the default for new tokens. It can start and read runs, and cancel the runs it started if you [allow it](#cancel-a-run), and nothing else. It cannot approve, post events, deploy, change configuration or manage your account, so an agent holding it cannot sign off its own approval gates or fake an event a run is waiting for, such as a payment. Keep full tokens for the CLI. Treat any token like a password.
 
+#### An agent with your terminal is you
+
+These limits hold for what goes through the connection. An agent that can run commands on your computer, as Claude Code can, may also use what is there: `npx actuate login` saves a full token that `npx actuate approve` accepts, and a self-hosted project's `.dev.vars` holds the owner's token. If an approval must be out of the agent's reach, don't sign the CLI in on the machine it works on (or delete `~/.config/actuate/credentials.json` when you are done deploying), and approve from your phone or the dashboard.
+
 Agent tokens work on every gateway route that starts or reads runs: both MCP endpoints, the legacy SSE endpoints, `POST /a/<id>/run`, `GET /a/<id>/runs/<runId>` and the OpenAPI document.
 
 ### Claude Code
@@ -177,7 +181,7 @@ A tool call answers after the run's first pass. Your code runs from the top unti
 A receipt is text content only, with no `structuredContent`. It is a sentence for the model followed by a JSON object:
 
 ```text
-Run run_01a19b8e... started and is waiting for a person to approve step "manager-ok". The approver decides in the Actuate dashboard or through the link the actuator sent; an agent cannot approve it. Call actuate_get_run with this runId to get the result later. {"runId":"run_01a19b8e...","status":"WAITING","wakeAt":"2026-11-12T10:00:00.000Z","waitingFor":"approval","step":"manager-ok","dashboardUrl":"https://app.actuate.run/actuators/refund_order/runs/run_01a19b8e..."}
+Run run_01a19b8e... started and is waiting for a person to approve step "manager-ok". The approver decides in the Actuate dashboard or through the link the actuator sent. Tell them; never approve it yourself. Call actuate_get_run with this runId to get the result later. {"runId":"run_01a19b8e...","status":"WAITING","wakeAt":"2026-11-12T10:00:00.000Z","waitingFor":"approval","step":"manager-ok","dashboardUrl":"https://app.actuate.run/actuators/refund_order/runs/run_01a19b8e..."}
 ```
 
 | Field | Meaning |
@@ -195,7 +199,7 @@ The sentence changes with `waitingFor`, so the model can tell the user what happ
 | --- | --- |
 | `sleep` | Sleeping in the step until `wakeAt` |
 | `event` | Waiting in the step for an event from outside, such as a payment, a reply or another system's callback, at most until `wakeAt` |
-| `approval` | Waiting for a person to approve the step, in the dashboard or through the link the actuator sent. An agent cannot approve it |
+| `approval` | Waiting for a person to approve the step, in the dashboard or through the link the actuator sent. The connection gives an agent no way to approve it |
 | `input` | Waiting for a person to answer the step, in the dashboard or through the link the actuator sent. An agent cannot answer for them |
 | `retry` | Waiting to retry the step after an error, and the next attempt is at `wakeAt` |
 
@@ -216,7 +220,7 @@ A run that finishes in its first pass, and a call Actuate refuses, still answer 
   "resultType": "task",
   "taskId": "act_8Kq2mXv1Lw9pR3sT.run_01a19b8e...",
   "status": "working",
-  "statusMessage": "Run run_01a19b8e... is waiting for a person to approve step \"manager-ok\". The approver decides in the Actuate dashboard or through the link the actuator sent; an agent cannot approve it. Its page in the owner's dashboard (sign-in needed): https://app.actuate.run/actuators/refund_order/runs/run_01a19b8e...",
+  "statusMessage": "Run run_01a19b8e... is waiting for a person to approve step \"manager-ok\". The approver decides in the Actuate dashboard or through the link the actuator sent. Tell them; never approve it yourself. Its page in the owner's dashboard (sign-in needed): https://app.actuate.run/actuators/refund_order/runs/run_01a19b8e...",
   "createdAt": "2026-12-05T09:12:03.000Z",
   "lastUpdatedAt": "2026-12-05T09:12:04.000Z",
   "ttlMs": 2592000000,
@@ -237,7 +241,7 @@ The client then calls `tasks/get` with the `taskId` until the task ends. A task 
 | `FAILED` | `completed` | `result`: the [tool error](#tool-errors) the call would have returned, with `isError: true` and `RUN_FAILED` (and `tool` for an actuator's `ToolError`) |
 | `CANCELLED` | `cancelled` | `statusMessage` saying who cancelled it |
 
-- **Waiting for a person stays `working`.** The extension's `input_required` asks the client to send input through `tasks/update`, and an agent cannot approve or answer for a person. The person decides in the dashboard or through the actuator's links, and the task moves on.
+- **Waiting for a person stays `working`.** The extension's `input_required` asks the client to send input through `tasks/update`, and this connection gives an agent no way to approve or answer for a person. The person decides in the dashboard or through the actuator's links, and the task moves on.
 - **A failed run is `completed`.** The extension keeps `failed` for protocol errors. A run's failure is a tool result, so your agent reads `isError` and the error object in `result`, as it would for a direct call.
 - **`_meta["run.actuate/run"]`** carries the receipt's fields, so the `runId` still works with `actuate_get_run`, `actuate_list_runs` and the dashboard.
 - **How long a task lives.** `ttlMs` comes from your plan's run history ("Settled runs kept for"): a run is deleted once it has been finished for that long, and its task is then not found. While the run works or waits, `ttlMs` reaches that long past now and grows on every poll.

@@ -33,7 +33,7 @@ for (const p of pages) {
 
 const intro = `# Actuate
 
-> Actuate runs a TypeScript file as a tool an AI agent can call over MCP or HTTP. Each tool has a durable step engine (steps run exactly once, retries are safe), its own SQLite database, waits that cost nothing (sleep, events, payments, human approval by signed link), and uses your own messaging, payment and LLM accounts. Start with \`npm create actuate\`, deploy with \`npx @actuate/cli deploy\`; the runtime is open source (Apache-2.0) and self-hostable on Cloudflare Workers.
+> Actuate runs a TypeScript file as a tool an AI agent can call over MCP or HTTP. Each tool has a durable step engine (a finished step never runs again; a step cut off halfway can, so payments carry a key the provider can use to skip a repeat), its own SQLite database, waits that cost nothing (sleep, events, payments, human approval by signed link), and uses your own messaging, payment and LLM accounts. Start with \`npm create actuate my-bot -- --template fix-record\`, deploy with \`npx @actuate/cli deploy\`; the runtime is open source (Apache-2.0) and self-hostable on Cloudflare Workers.
 
 Website: https://actuate.run · Source: https://github.com/actuate-run/actuate · Templates: https://github.com/actuate-run/templates
 Every page below is also available as Markdown at its .md URL. All pages in one file: ${SITE}/llms-full.txt

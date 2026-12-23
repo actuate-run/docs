@@ -141,7 +141,7 @@ Retries every run that failed at or after `since` (epoch milliseconds or an ISO 
 { "ok": true, "retried": ["run_01a1...", "run_01a2..."], "version": 8, "more": true }
 ```
 
-`more: true` means failed runs remain, so call again. If the run budget runs out part way, the response has `stopped` with the reason. If it runs out before any run is retried, the call fails with `429`. `400` means `since` is not a time. The other errors are the same as for a single retry.
+`more: true` means failed runs remain, so call again. If the run budget runs out part way, the response has `stopped` with the reason. If it runs out before any run is retried, the call fails with `429`. `400` means `since` is not a time. `409` with the code `RETRY_ONE_AT_A_TIME` means the actuator declares `payment`: a payment that went through before its step failed would be made again, so check and retry those runs one at a time. The other errors are the same as for a single retry.
 
 ### Run again
 

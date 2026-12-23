@@ -31,7 +31,7 @@ You can see the journal for any run with `actuate logs <runId>`, `GET /runs/<run
 
 ```ts
 const bill = await ctx.step.do("create-bill", async () => {
-  return ctx.payment.createBill({ amount: 50, referenceId: ctx.runId });
+  return ctx.payment.createBill({ amount: 50, currency: "MYR", referenceId: ctx.runId });
 });
 ```
 
@@ -114,7 +114,7 @@ await ctx.step.do("refund", async ({ idempotencyKey, attempt }) => {
 - `idempotencyKey` is `<runId>:<stepName>`. It is the same on every attempt and every replay.
 - `attempt` is 1 on the first try, 2 on the first retry, and so on.
 
-This matters because a crash, a deploy or a CPU limit can interrupt a step after the provider acted but before the runtime stored the result. The step then runs again. The journal makes the common case exactly-once; an idempotency key covers that last gap at the provider.
+This matters because a crash, a deploy or a CPU limit can interrupt a step after the provider acted but before the runtime stored the result. The step then runs again. The journal covers the common case, a step that finished; an idempotency key covers that last gap, at a provider that accepts one.
 
 ### Keys on provider calls
 
