@@ -33,7 +33,7 @@ actuate cancel <runId> [--json]                                Cancel a running 
 
 actuate deploy [file] [--dry-run] [--no-config] [--plan <plan>] [--force] [--json]
                                                                Check, bundle and deploy to Actuate
-actuate login [--token <token>] [--api <url>]                  Save an API token
+actuate login [--token <token>] [--api <url>]                  Sign in
 actuate providers [--json]                                     List providers and their variables
 ```
 
@@ -611,7 +611,26 @@ Cancels a `RUNNING` or `WAITING` run, which then never wakes. It prints `✓ Can
 actuate login [--token <token>] [--api <url>]
 ```
 
-Saves an API token for `deploy`, `run`, `logs` and the other commands that reach your account. Without `--token` it prompts for one. Create it in the dashboard under API tokens in Settings, choosing **Full**. You sign in to the dashboard with Google or another social login. The CLI and agents use API tokens instead.
+Signs the CLI in for `deploy`, `run`, `logs` and the other commands that reach your account.
+
+```text
+  Your code: BCDF-GHJK
+
+  Allow it at https://app.actuate.run/cli?code=BCDF-GHJK
+
+Waiting for you to allow it (up to 10 minutes; Ctrl+C to stop)…
+✓ Logged in as aina@example.com (maker plan). Saved to /home/aina/.config/actuate/credentials.json
+```
+
+It opens that page in your browser when it can. You sign in to the dashboard, check that the page shows the same code as your terminal, and allow it. The page doesn't have to be on the same computer, so this also works over SSH, in a container, or when a coding agent runs the command for you. The code works once, for 10 minutes. Requires `@actuate/cli` 0.8 or later; earlier versions ask for a token.
+
+:::caution[Only allow a code you asked for]
+Signing in the CLI gives it your whole account. If you didn't just run `actuate login`, or someone sent you the link, choose **Deny**.
+:::
+
+The CLI gets a new **Full** token, named after the computer ("CLI on aina-laptop"). Revoke it under API tokens in Settings. For this name, the CLI sends the computer's host name.
+
+To use a token you made yourself, pass `--token`, or pipe it in: `echo "$TOKEN" | npx actuate login`. In CI, set `ACTUATE_API_TOKEN` instead and don't log in at all.
 
 There are two kinds of token:
 
@@ -620,11 +639,7 @@ There are two kinds of token:
 | **Agent** (run-scoped; the default for new tokens) | Agents and MCP clients | Start and read runs on `run.actuate.run`, and cancel the runs it started if you [allow it](/docs/concepts/agents/#cancelling-runs). Nothing else, so no approving, posting events, deploying, configuration or management |
 | **Full** | The CLI and management | Everything your account can do, including `deploy` and fetching approval links |
 
-`actuate login` needs a **full** token, and checks it before saving it. It refuses a token the API rejects, and an agent token (`That is an agent (run-scoped) token: it can only start and read runs. Create a Full token for the CLI.`). If the API can't be reached, it warns and saves the token anyway. Give agents Agent tokens, or let MCP clients that support it [sign in](/docs/guides/connect-your-agent/#sign-in-from-your-mcp-client) instead. Each sign-in becomes an agent token you can revoke. `--api` overrides the API URL (default `https://api.actuate.run`).
-
-```text
-✓ Logged in as aina@example.com (maker plan). Saved to /home/aina/.config/actuate/credentials.json
-```
+A token you pass must be a **full** token, and `actuate login` checks it before saving it. It refuses a token the API rejects, and an agent token (`That is an agent (run-scoped) token: it can only start and read runs. Create a Full token for the CLI.`). If the API can't be reached, it warns and saves the token anyway. Give agents Agent tokens, or let MCP clients that support it [sign in](/docs/guides/connect-your-agent/#sign-in-from-your-mcp-client) instead. Each sign-in becomes an agent token you can revoke. `--api` overrides the API URL (default `https://api.actuate.run`).
 
 `actuate login` writes credentials to `$XDG_CONFIG_HOME/actuate/credentials.json`, or `~/.config/actuate/credentials.json`, with mode `0600`. The file also keeps your account's email and plan, so the commands can use your plan's limits when the API can't be reached, or with `--offline`. Every command that reads your account updates it.
 

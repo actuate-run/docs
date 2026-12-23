@@ -186,11 +186,11 @@ See [unit tests with testActuator](/docs/guides/best-practices/#unit-tests-with-
 ## 7. Deploy
 
 ```bash
-npx actuate login     # paste a Full token from the dashboard: Settings → API tokens
+npx actuate login     # opens the dashboard: check the code and allow it
 npx actuate deploy
 ```
 
-New tokens are **Agent** tokens by default, which can only start and read runs; choose **Full** for the CLI. `actuate login` checks the token and refuses an Agent token.
+`login` shows a code and opens the dashboard, where you sign in and allow it. That works over SSH too, because the page can be open on any computer. See [`actuate login`](/docs/reference/cli/#actuate-login) for using a token instead.
 
 Before it uploads anything, `deploy` runs [`actuate check`](/docs/reference/cli/#actuate-check) and the platform's [deploy checks](/docs/reference/cli/#the-deploy-checks) for your plan, and stops on errors. Nothing is uploaded then, so no deploy is used; an upload the platform refuses would count against your [deploy budget](/docs/reference/limits/#deploy-budget). Then it bundles `actuator.ts`, sends `actuate.config.json` as the configuration, and prints the actuator's webhook, MCP, OpenAPI and dashboard URLs. To see what a deploy would send, and run the checks without deploying, use `npx actuate deploy --dry-run`. If something doesn't work, `npx actuate doctor` checks Node, the project, providers and your login.
 

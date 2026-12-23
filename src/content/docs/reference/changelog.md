@@ -29,6 +29,10 @@ To see which version you have, run `npx actuate --version`. To upgrade a project
 
 From the pending changesets. These packages are not on npm yet.
 
+`actuate login` signs in through the browser: it shows a code and opens the dashboard, where you allow it. The page can be open on any computer, so it works over SSH, in containers and from a coding agent. It makes a Full token named after your computer, which you can revoke in Settings.
+
+`--token` works as before. A token piped in is still read. An API without browser sign-in gets the old prompt.
+
 MCP without the hosted platform: `actuate dev` and self-hosted actuators serve `POST /mcp`.
 
 - **runtime:** `createRuntime` serves the actuator as an MCP tool over Streamable HTTP, next to `actuate_get_run`, for clients on 2026-07-28 and on 2025-11-25 and earlier. Clients with the Tasks extension follow a waiting run as a task. Receipts, tool errors and `_meta` idempotency keys have the hosted platform's shapes. It uses the tokens you already have: `ACTUATE_RUN_TOKEN` starts and reads runs, and still can't approve, answer, cancel or post events; `ACTUATE_TOKEN` can also cancel a task.
