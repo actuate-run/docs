@@ -52,7 +52,9 @@ Point a third-party webhook at it when the sender's JSON body can be your input.
 - **A signature of the body**, GitHub-style, as `X-Hub-Signature-256: sha256=<HMAC-SHA256 hex>`. This is the preferred way. The secret never travels, and nobody can replay a captured delivery as a new run, because Actuate deduplicates a signed delivery by its signature.
 - **The secret itself**, as the `x-actuate-secret` header.
 
-`?secret=` in the URL still works on the platform but is **deprecated**, because URLs end up in proxy, sender and request logs. Responses to it carry `Deprecation: true` and a `Warning` header. If a sender can only be given a URL, check whether it can sign the body instead (GitHub, Stripe-style senders and most webhook tools can), switch, and then rotate the secret.
+`?secret=` in the URL still works on the platform but is **deprecated**, because URLs end up in proxy, sender and request logs. Responses to it carry `Deprecation: true` and a `Warning` header. If a sender can only be given a URL, check whether it can send a header or sign the body as GitHub does, switch, and then rotate the secret.
+
+Stripe, Shopify and WooCommerce sign their webhooks in formats of their own, which this route doesn't check. Put a small forwarder in between that verifies their signature and posts the body on with `x-actuate-secret`. For Stripe payments started with `ctx.payment` you need neither: they arrive as [provider webhooks](/docs/concepts/capabilities/).
 
 If the secret leaks, rotate it with **Rotate secret** in the Connect tab, or with `POST /v1/actuators/<name>/webhook-secret` and a full API token. The new secret works at once; the old one stops within 30 seconds. See [Runtime HTTP API](/docs/reference/runtime-http/#webhook) for the self-hosted route.
 
