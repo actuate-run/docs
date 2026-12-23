@@ -5,7 +5,7 @@ description: What an actuator is, and why Actuate exists.
 
 Actuate is a hosted runtime for small, stateful TypeScript scripts. Each script is an **actuator**. An actuator is one TypeScript file, and it gets:
 
-- a durable step engine, whose steps run once, survive restarts and can be retried safely;
+- a durable step engine, whose finished steps never run again, survive restarts and can be retried safely;
 - free sleeps and waits, so a run can pause for three days or until a webhook arrives, with no process running and nothing billed;
 - its own SQLite database, queried with parameterised SQL;
 - a hosted MCP endpoint and OpenAPI document, so an AI agent can call it as a strict, schema-validated tool.
@@ -41,7 +41,7 @@ With Actuate, a single TypeScript file is the whole deployment. The platform han
 
 Three patterns come up often:
 
-- **Things that must happen exactly once.** Examples are charging, refunding, posting and inserting. [`ctx.step.do`](/docs/concepts/steps-and-replay/) makes a retry safe without you writing an idempotency table.
+- **Things that must not happen twice.** Examples are charging, refunding, posting and inserting. [`ctx.step.do`](/docs/concepts/steps-and-replay/) makes a retry safe without you writing an idempotency table.
 - **Things that wait.** A run waits hours or days between two steps. [`sleep` and `waitForEvent`](/docs/concepts/sleeping-and-waiting/) cost nothing while waiting, so a 14-day drip is as cheap as a one-shot webhook.
 - **Things that need a person.** Examples are money above a threshold and a message to a customer. [`waitForApproval`](/docs/concepts/approvals/) pauses the run until someone clicks a signed link.
 
