@@ -13,7 +13,7 @@ How to update this page at release time:
    then every version from 0.4.0 on, each entry once (the fixed group repeats a changeset in every
    package's CHANGELOG). `--check` reports whether the page is out of date without writing it.
 3. Write the notes under "Hosted platform" by hand. Add a short "Merged <date>" section when a
-   platform change is merged, and change the intro once actuate.run is live. Never claim a deploy date.
+   platform change is merged. Never claim a deploy date.
 -->
 
 The five packages, `@actuate/sdk`, `@actuate/runtime`, `@actuate/cli`, `@actuate/providers` and `create-actuate`, always share one version. This page lists their changes together, from the packages' own changelogs on npm, and each entry names the package it is about. The hosted platform has its own notes [further down](#hosted-platform).
@@ -155,7 +155,7 @@ Committed secrets.
 
 ## Hosted platform
 
-These notes cover the hosted platform itself: the gateway, the MCP server, the dashboard and the plans. actuate.run hasn't launched yet, so none of these changes is live there. The sections follow when the changes were merged into the platform. The platform runs the package version it was last updated to, so a new SDK feature works there only once the platform updates to that version.
+These notes cover the hosted platform itself: the gateway, the MCP server, the dashboard and the plans. The sections follow when the changes were merged into the platform, which is before they reach actuate.run: that happens when the platform is next deployed. The platform runs the package version it was last updated to, so a new SDK feature works there only once the platform updates to that version.
 
 ### Merged 5 December 2026, with 0.7.0
 
