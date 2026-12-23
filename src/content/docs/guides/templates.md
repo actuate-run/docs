@@ -26,6 +26,7 @@ These are small tools an AI agent calls over MCP. The model decides *what* shoul
 | Template | What it does | Uses |
 | --- | --- | --- |
 | `refund-order` | Refunds an order once per order, with the amount capped in code, manager approval above a threshold, and an audit row | `waitForApproval` |
+| `approve-deploy` | A person approves a commit, then the actuator starts your GitHub deploy workflow. The agent never holds the token | `waitForApproval`, `http` |
 | `approve-message` | A person approves, edits or rejects the agent's draft before anything is sent | `waitForApproval` |
 | `escalate-to-human` | Opens a ticket, asks a person, and returns their answer or a clear timeout | `waitForInput` |
 | `lead-intake` | Saves a lead, follows up on day 1 and day 3, stops when they reply | `waitForEvent` |
@@ -44,7 +45,7 @@ These are actuators that webhooks and cron schedules start.
 | `github-release-telegram` | Posts a Telegram message when a GitHub release is published | messaging |
 | `daily-report` | Collects events during the day and sends a morning summary on a cron | messaging |
 
-Templates that declare only `messaging`, or nothing, deploy on the free Sandbox plan, with a Telegram bot or a [custom webhook](/docs/guides/custom-webhook/) as the messaging provider and up to 50 messages a day: `order-status`, `payment-reconciler`, `github-release-telegram`, `daily-report`, `approve-message`, `escalate-to-human`, `schedule-follow-up` and `lead-intake`. `lead-intake` emails the lead, so it needs an email provider (Resend, on Maker) or a custom webhook that sends the email. On the Sandbox, a run waits at most 7 days, so a `schedule-follow-up` send time further ahead fails the run when its wait starts; set its `maxDaysAhead` to 7 there. `deposit-reminder`, `refund-order` and `support-escalation` declare `payment` (and `support-escalation` also `llm`), so deploying them needs Maker. All of them run under `actuate dev` with no account.
+`approve-deploy` and `escalate-to-human` deploy on the free Sandbox plan with nothing to set up: approvals and questions go to your account's email. Other templates that declare only `messaging`, or nothing, deploy there too, with a Telegram bot or a [custom webhook](/docs/guides/custom-webhook/) as the messaging provider and up to 50 messages a day: `order-status`, `payment-reconciler`, `github-release-telegram`, `daily-report`, `approve-message`, `schedule-follow-up` and `lead-intake`. `lead-intake` emails the lead, so it needs an email provider (Resend, on Maker) or a custom webhook that sends the email. On the Sandbox, a run waits at most 7 days, so a `schedule-follow-up` send time further ahead fails the run when its wait starts; set its `maxDaysAhead` to 7 there. `deposit-reminder`, `refund-order` and `support-escalation` declare `payment` (and `support-escalation` also `llm`), so deploying them needs Maker. All of them run under `actuate dev` with no account.
 
 Read each template's README for the configuration and credentials it needs. `.env.example` lists the variables.
 

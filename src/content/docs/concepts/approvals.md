@@ -137,7 +137,7 @@ Every decision and answer records `via` (`"link"`, `"dashboard"`, `"api"` or, fo
 - For a [chat button](/docs/guides/approval-buttons/), it is the channel and the clicker's user ID, with their display name when the chat app gives one, for example `telegram:123456789 (Wei Tan)`. The chat app's signature proves the ID. The name is whatever the person set. A custom webhook's receiver [asserts](/docs/guides/approval-buttons/#decide-from-your-own-server) both, as `custom-webhook:<id> (<name>)`. Its decisions have `via: "chat"` too, so `via: "chat"` alone doesn't mean a verified person. Where that matters, also check that `by` doesn't start with `custom-webhook:`.
 
 ```ts
-const decision = await ctx.step.waitForApproval("manager", { message: "Refund RM 480?", notify: "@shop_manager" });
+const decision = await ctx.step.waitForApproval("manager", { message: "Refund RM 480?", notify: "owner" });
 await ctx.step.do("audit", () =>
   ctx.db.sql`INSERT INTO approvals (run_id, approved, by, via) VALUES (${ctx.runId}, ${decision?.approved ?? false}, ${decision?.by ?? null}, ${decision?.via ?? null})`,
 );
