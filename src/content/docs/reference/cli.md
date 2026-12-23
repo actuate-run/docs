@@ -9,9 +9,7 @@ The CLI ships as `@actuate/cli` and installs the `actuate` command. Projects cre
 Outside a project that has `@actuate/cli` installed, don't run a bare `npx actuate`, because the unscoped `actuate` package on npm is an unrelated library. Install the CLI with `npm install -g @actuate/cli`, or use `npx @actuate/cli <command>`.
 :::
 
-:::note[Requires @actuate/cli 0.3]
-`actuate test`, `doctor`, `event`, `approve`, `reject`, `answer` and `cancel`, `@actuate/cli/testing`, the platform's guards in `actuate dev`, the deploy checks (`check --platform`, and in `deploy`), and the options `--plan`, `--offline`, `--no-guards`, `--force`, `--json`, `--status`, `--limit` and `--idempotency-key` require `@actuate/cli` 0.3 or later. `npx actuate --version` prints the version you have.
-:::
+This page describes the latest release; `npx actuate --version` prints the version you have. What an older one lacks is on the [Compatibility](/docs/reference/compatibility/#what-needs-which-version) page.
 
 ```text
 actuate init [dir] [--template <name>] [--ref <git-ref>]       Create a project, with an example test
@@ -83,7 +81,7 @@ The scripts are `dev` (`actuate dev`), `test` (`actuate test`), `check` (`actuat
 actuate doctor [file] [--offline] [--plan <plan>] [--json]
 ```
 
-Checks, in one go, what commonly stops `dev`, `test` or `deploy`, and says how to fix each problem. Requires `@actuate/cli` 0.3 or later.
+Checks, in one go, what commonly stops `dev`, `test` or `deploy`, and says how to fix each problem.
 
 - Node.js 22 or later (a warning before 22.13, where `node:sqlite` needs a flag).
 - The CLI and its `wrangler`.
@@ -97,10 +95,10 @@ Checks, in one go, what commonly stops `dev`, `test` or `deploy`, and says how t
 
 ```text
 ✓ Node.js 22.23.4
-✓ @actuate/cli 0.3.0
+✓ @actuate/cli 0.7.1
 ✓ wrangler 4.156.1 (used by actuate dev)
 ✓ actuator.ts
-✓ @actuate/sdk 0.3.0
+✓ @actuate/sdk 0.7.1
 ✓ No replay-safety problems
 ✓ actuator.ts loads: actuator "reminders"
 · Not logged in: fine for dev and test; deploy needs it.
@@ -190,7 +188,7 @@ When the project has a `.env` or `.dev.vars`, another line names the files the v
 
 ### Guards in actuate dev
 
-`actuate dev` applies the hosted platform's [guards](/docs/reference/limits/#guards-on-the-hosted-platform), with the platform's own error messages, so code that would fail once deployed fails the same way locally. Requires `@actuate/cli` 0.3 or later.
+`actuate dev` applies the hosted platform's [guards](/docs/reference/limits/#guards-on-the-hosted-platform), with the platform's own error messages, so code that would fail once deployed fails the same way locally.
 
 | Guard | Limit |
 | --- | --- |
@@ -223,7 +221,7 @@ From `@actuate/cli` 0.7, on a plan that limits messaging kinds (the Sandbox: Tel
 
 ### Rows in actuate dev
 
-Under `actuate dev`, every run record that `/run`, `/webhook`, `/runs` and `/runs/:runId` return has a `usage` field, `{ "statements", "rowsRead", "rowsWritten" }`, with the rows the run read and wrote, journal included. They come from Cloudflare's own SQLite counters in `workerd`, the counters the platform bills with. The platform's count for the same run can be a few rows higher, because it also records the version each run started on. Reads made to answer `GET` requests, such as `actuate logs` or the table browser, aren't counted against a run. [`actuate run --local`](#actuate-run) and [`actuate logs --local`](#actuate-logs) show them. Requires `@actuate/cli` 0.3 or later.
+Under `actuate dev`, every run record that `/run`, `/webhook`, `/runs` and `/runs/:runId` return has a `usage` field, `{ "statements", "rowsRead", "rowsWritten" }`, with the rows the run read and wrote, journal included. They come from Cloudflare's own SQLite counters in `workerd`, the counters the platform bills with. The platform's count for the same run can be a few rows higher, because it also records the version each run started on. Reads made to answer `GET` requests, such as `actuate logs` or the table browser, aren't counted against a run. [`actuate run --local`](#actuate-run) and [`actuate logs --local`](#actuate-logs) show them.
 
 ## actuate providers
 
@@ -265,7 +263,7 @@ Credential variable names are `<KIND>_<FIELD>`, with any hyphen in the kind writ
 actuate test [files or folders...] [--watch] [--grep <pattern>] [--plan <plan>] [--offline] [--no-checks] [--pass-with-no-tests]
 ```
 
-Runs the project's tests, with no setup. Requires `@actuate/cli` 0.3 or later.
+Runs the project's tests, with no setup.
 
 - **Which files.** It runs every `*.test.ts` and `*.spec.ts` file (and `.js`, `.mts`, `.tsx` and the like) under the files and folders you name, or under the project if you name none. It skips `node_modules`, `dist`, `build`, `coverage`, `out` and folders whose name starts with a dot.
 - **Which runner.** A file that imports `vitest` runs with the project's own Vitest (`vitest run`). Every other file runs with `node --test`, with TypeScript compiled on the fly, so `import actuator from "./actuator.js"` finds `actuator.ts`. Both can be in one project; `actuate test` runs one after the other. When Vitest isn't installed, the `node:test` files still run and the Vitest files are reported as skipped, with how to fix it (`npm install -D vitest`, or write them with `node:test`), and `actuate test` exits with status 1. With only Vitest files, that is an error.
@@ -331,7 +329,7 @@ actuate.config.json:1:1  warn   actuate.config.json sets the secret field apiKey
 
 ### The deploy checks
 
-`--platform` also bundles the actuator and runs the hosted platform's deploy checks on it, locally. Every deploy that reaches the platform counts against your plan's [deploy budget](/docs/reference/limits/#deploy-budget), including one the platform refuses, so this is how you find out without spending one. Requires `@actuate/cli` 0.3 or later.
+`--platform` also bundles the actuator and runs the hosted platform's deploy checks on it, locally. Every deploy that reaches the platform counts against your plan's [deploy budget](/docs/reference/limits/#deploy-budget), including one the platform refuses, so this is how you find out without spending one.
 
 | Rule | Checks | Needs |
 | --- | --- | --- |
@@ -542,7 +540,7 @@ It exits with status 1 if the run ended `FAILED`. `--json` prints the raw record
 actuate event <key> ['<json>'] [--local] [--json]
 ```
 
-Posts an event with the JSON payload (default `{}`). Every step waiting for `key` completes with the payload and its run resumes. If none is waiting, the runtime buffers the event for the next wait. Requires `@actuate/cli` 0.3 or later.
+Posts an event with the JSON payload (default `{}`). Every step waiting for `key` completes with the payload and its run resumes. If none is waiting, the runtime buffers the event for the next wait.
 
 ```text
 ✓ order.shipped.A-1002: resumed run_01a1a2e8db32732cfbbb0eefb6e5
@@ -562,7 +560,7 @@ Under `actuate dev`, the event `payment.<referenceId>` pays the fake payment pro
 actuate approve <runId> [--step <name>] [--note <text>] [--local] [--json]
 ```
 
-Approves a run waiting in `waitForApproval`, without the signed link, then prints the run as [`actuate run`](#actuate-run) does. Requires `@actuate/cli` 0.3 or later.
+Approves a run waiting in `waitForApproval`, without the signed link, then prints the run as [`actuate run`](#actuate-run) does.
 
 - `--step` names the waiting step. You only need it when the run waits at several; otherwise `approve` finds the step itself.
 - `--note` reaches the run in [`ApprovalResult.note`](/docs/reference/sdk/#approvalresult).
@@ -587,7 +585,7 @@ run_01a1a2e8d98593acc562658db50c  COMPLETED  api  2026-11-03T19:35:31.461Z
 actuate reject <runId> [--step <name>] [--note <text>] [--local] [--json]
 ```
 
-Rejects a run waiting in `waitForApproval`. It works as [`actuate approve`](#actuate-approve) does, with the same options and exit codes, and the run's `waitForApproval` resolves to `{ approved: false }`. Requires `@actuate/cli` 0.3 or later.
+Rejects a run waiting in `waitForApproval`. It works as [`actuate approve`](#actuate-approve) does, with the same options and exit codes, and the run's `waitForApproval` resolves to `{ approved: false }`.
 
 ## actuate answer
 
@@ -595,7 +593,7 @@ Rejects a run waiting in `waitForApproval`. It works as [`actuate approve`](#act
 actuate answer <runId> <text> [--step <name>] [--local] [--json]
 ```
 
-Answers a run waiting in `waitForInput` with `text`, then prints the run. `--step` works as for [`actuate approve`](#actuate-approve). Quote the answer: `actuate answer run_... "Tell them it ships Monday" --local`. Requires `@actuate/cli` 0.3 or later.
+Answers a run waiting in `waitForInput` with `text`, then prints the run. `--step` works as for [`actuate approve`](#actuate-approve). Quote the answer: `actuate answer run_... "Tell them it ships Monday" --local`.
 
 ## actuate cancel
 
@@ -603,7 +601,7 @@ Answers a run waiting in `waitForInput` with `text`, then prints the run. `--ste
 actuate cancel <runId> [--local] [--json]
 ```
 
-Cancels a `RUNNING` or `WAITING` run, which then never wakes. It prints `✓ Cancelled <runId>`, or exits with status 1 if the run had already settled and there was nothing to cancel. `--json` prints `{ "cancelled": true }` or `false`. Requires `@actuate/cli` 0.3 or later.
+Cancels a `RUNNING` or `WAITING` run, which then never wakes. It prints `✓ Cancelled <runId>`, or exits with status 1 if the run had already settled and there was nothing to cancel. `--json` prints `{ "cancelled": true }` or `false`.
 
 ## actuate login
 

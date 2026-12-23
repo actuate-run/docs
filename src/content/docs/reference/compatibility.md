@@ -81,11 +81,11 @@ Fixes go into the latest release. An actuator deployed to the hosted platform ke
 
 ### What needs which version
 
-The getting-started pages assume the latest release. If you are on an older `@actuate/cli`, these arrived in 0.3:
+The getting-started pages and the [CLI reference](/docs/reference/cli/) assume the latest release. If you are on an older `@actuate/cli`, these arrived in 0.3:
 
 - in a new project: `actuator.test.ts`, `AGENTS.md`, and the `test` and `check` scripts in `package.json`;
 - the commands `actuate test`, `doctor`, `event`, `approve`, `reject`, `answer` and `cancel`, and `@actuate/cli/testing`;
-- the platform's guards in `actuate dev`, and the deploy checks in `actuate check --platform` and `actuate deploy`;
+- the platform's guards in `actuate dev`, the rows each run read and wrote (`usage`), and the deploy checks in `actuate check --platform` and `actuate deploy`;
 - the options `--plan`, `--offline`, `--no-guards`, `--force`, `--json`, `--status`, `--limit` and `--idempotency-key`.
 
 `npx actuate --version` prints the version you have, and `npm install -D @actuate/cli@latest @actuate/sdk@latest` moves a project to the latest. The [changelog](/docs/reference/changelog/) lists what each release added.
