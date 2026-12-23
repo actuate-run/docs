@@ -77,4 +77,15 @@ From 1.0.0, something stable is removed only in a major version, and only after 
 
 ## Supported versions
 
-Fixes go into the latest release. An actuator deployed to the hosted platform keeps the SDK it was built with until you deploy it again, and the platform runs actuators built with its current major version of the SDK or the one before. The CLI needs Node.js 22 or later; actuators themselves run on `workerd`.
+Fixes go into the latest release. An actuator deployed to the hosted platform keeps the SDK it was built with until you deploy it again, and the platform runs actuators built with its current major version of the SDK or the one before. The CLI needs Node.js 22 or later, and 22.13 or later to run tests without a flag: `testActuator` uses `node:sqlite`, which Node enables by default from 22.13 (on 22.0 to 22.12, `actuate test` adds the flag itself and `actuate doctor` warns). New projects ask for 22.13 in their `package.json`. Actuators themselves run on `workerd`.
+
+### What needs which version
+
+The getting-started pages assume the latest release. If you are on an older `@actuate/cli`, these arrived in 0.3:
+
+- in a new project: `actuator.test.ts`, `AGENTS.md`, and the `test` and `check` scripts in `package.json`;
+- the commands `actuate test`, `doctor`, `event`, `approve`, `reject`, `answer` and `cancel`, and `@actuate/cli/testing`;
+- the platform's guards in `actuate dev`, and the deploy checks in `actuate check --platform` and `actuate deploy`;
+- the options `--plan`, `--offline`, `--no-guards`, `--force`, `--json`, `--status`, `--limit` and `--idempotency-key`.
+
+`npx actuate --version` prints the version you have, and `npm install -D @actuate/cli@latest @actuate/sdk@latest` moves a project to the latest. The [changelog](/docs/reference/changelog/) lists what each release added.

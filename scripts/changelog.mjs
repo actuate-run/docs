@@ -6,7 +6,8 @@
  *
  * The five packages share one version (a changesets fixed group), so one changeset is repeated in the
  * CHANGELOG of every package it names. Entries are deduplicated by changeset hash, or by their text when
- * an entry has no hash. "Updated dependencies" entries are left out.
+ * an entry has no hash. "Updated dependencies" entries, and those that only
+ * name a dependency's new version, are left out.
  *
  * Only the text between the `changelog:packages` markers is replaced; the hosted-platform notes around
  * it are written by hand.
@@ -77,7 +78,8 @@ function readChangelog(file) {
     }
   }
   flush();
-  return entries.filter((e) => !/^Updated dependencies\b/.test(e.text));
+  // A package bumped only by a dependency of the fixed group gets a bare "@actuate/sdk@0.7.1" entry instead.
+  return entries.filter((e) => !/^Updated dependencies\b/.test(e.text) && !/^(@actuate\/[\w-]+|create-actuate)@\S+$/.test(e.text.trim()));
 }
 
 /** Pending changesets: { bump, text } each, the bump being the largest one the file asks for. */

@@ -9,9 +9,11 @@ Start a project from one by name:
 
 ```bash
 npm create actuate my-bot -- --template deposit-reminder
-# or, where @actuate/cli is already installed
-actuate init my-bot --template deposit-reminder
+# or, in a project where @actuate/cli is already installed
+npx actuate init my-bot --template deposit-reminder
 ```
+
+With `npm create`, put `--` before `--template`. Without it, npm keeps the flag for itself and the template name never reaches `create-actuate`.
 
 This downloads the template's files into `my-bot/` and adds the usual `package.json`, `tsconfig.json` and `.gitignore`. Then run `npm install` and `npx actuate dev`, as in the [Quickstart](/docs/getting-started/quickstart/). Use `--ref <branch-or-tag>` with either command to pin a version of the templates repository.
 

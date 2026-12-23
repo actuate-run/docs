@@ -50,8 +50,8 @@ The isolate's environment contains only your declared capability clients. There 
 | Cron schedules per actuator | 3 | 5 | 5 |
 | Shortest cron interval, all schedules together | 1 hour | 1 minute | 1 minute |
 | Open legacy SSE sessions | 2 | 5 | 20 |
-| Deploys per UTC day (failed ones and rollbacks count) | 30 | 200 | 500 |
-| Deploys per month (failed ones and rollbacks count) | 300 | 2,000 | 5,000 |
+| Deploys per UTC day ([what counts](#deploy-budget)) | 30 | 200 | 500 |
+| Deploys per month ([what counts](#deploy-budget)) | 300 | 2,000 | 5,000 |
 | Settled runs kept for | 7 days | 30 days | 90 days |
 | Agent analytics kept for | 30 days | 60 days | 90 days |
 | Where alerts go | Email | Email and one messaging channel | Email and one messaging channel |
@@ -67,10 +67,30 @@ The isolate's environment contains only your declared capability clients. There 
 - The run rate is a sliding window per account.
 - A call that an [idempotency key](/docs/guides/best-practices/#send-idempotency-keys) answers with an existing run counts against the run rate, but not against runs per month. Neither does a start the platform refuses after admitting it (the actuator is paused, or its database is full).
 - **Actuators** count every actuator you have deployed, paused ones included. [Deleting one](/docs/reference/platform-api/#deleting-an-actuator) frees its place at once; its usage this month still counts.
-- A [retry](/docs/guides/retry-and-rollback/) from the failed step, each run in a bulk retry, and **Run again** each count as one run, against runs per month and the run rate. A rollback counts as a deploy.
+- A [retry](/docs/guides/retry-and-rollback/) from the failed step, each run in a bulk retry, and **Run again** each count as one run, against runs per month and the run rate. A rollback counts as a deploy (see [deploy budget](#deploy-budget)).
 - The platform emails [alerts](/docs/guides/alerts/) on every plan, and Maker and Agency can also send them to one of your messaging channels (on the Sandbox, alerts stay email-only, even with a Telegram provider). Alert emails (test alerts included) are capped per day (UTC). The last one says so, and alerts after it still reach your messaging channel and the dashboard. The platform keeps [agent analytics](/docs/concepts/agents/#analytics) for the period above.
 - A run finishes on the version it started on (see [version pinning](/docs/guides/retry-and-rollback/#runs-stay-on-their-version)). Each day an earlier version has runs waking next to the current one counts once against the monthly allowance above (a rollback to the same code doesn't count). After that, those runs fail with a message saying so, and a retry moves them to the current version. Runs on the current version are never affected.
 - Agency also adds client portals, the approval queue, a white-label domain (portals, webhook URLs, provider callbacks and approval links on your own domain), and Excel and SQLite exports. It arrives with Stage 2.
+
+### Deploy budget
+
+**Deploys per UTC day** and **Deploys per month** count every deploy that reaches the platform, whether or not it succeeds. This is the one place the rule is stated; other pages link here.
+
+**Counts as a deploy:**
+
+- Every bundle `actuate deploy` (or `POST /v1/actuators/deploy`) uploads. That includes an upload the platform then refuses: a bundle that doesn't load, a failed [deploy check](/docs/reference/cli/#the-deploy-checks), a capability your plan doesn't have, a provider you haven't set up, one actuator too many. The platform counts the attempt before it loads the bundle, because loading it is what costs.
+- A [rollback](/docs/guides/retry-and-rollback/), once it passes its checks.
+
+**Doesn't count:**
+
+- A deploy that `actuate deploy` stops itself. Before it uploads anything it runs `actuate check` and the same deploy checks locally, and stops on errors. Nothing reached the platform, so no deploy is used. `--force` skips that stop, and the upload it forces counts like any other.
+- `actuate deploy --dry-run` and `actuate check --platform`, which upload nothing.
+- A deploy of code the deployed version already runs. `actuate deploy` then updates only the configuration, or does nothing.
+- A request the platform turns away before it looks at the bundle: a rejected token, a suspended account, a bundle over 5 MB, or a budget that is already used up.
+
+So fixing errors until `actuate deploy` passes its own checks costs nothing. What costs a deploy is an upload, and the local checks are there so that an upload is rarely refused. They mirror the platform's checks, but the platform has the final say: a refusal they didn't predict still counts.
+
+When either budget is used up, the platform refuses deploys and rollbacks with `429` until it resets: the day at 00:00 UTC, the month on the 1st (UTC). Runs are not affected.
 
 ### What a typical run costs
 
