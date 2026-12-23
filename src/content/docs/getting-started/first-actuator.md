@@ -143,7 +143,7 @@ The run is `COMPLETED` with output `{ "status": "CONFIRMED", ... }`, and `curl l
 
 ## Deploying it
 
-`actuate deploy` works as in the [Quickstart](/docs/getting-started/quickstart/#6-deploy), with two differences. This actuator declares `payment`, so it needs the Maker plan, and the free Sandbox refuses it with `402` (the Sandbox can send messages, but has no payment providers). It also needs providers. Set your payment and messaging credentials under Providers in the dashboard's Settings before you deploy, or the platform refuses the deploy. `actuate deploy` checks both before it uploads anything and stops there, which uses no deploy. An upload that the platform itself refuses would count: see the [deploy budget](/docs/reference/limits/#deploy-budget).
+`actuate deploy` works as in the [Quickstart](/docs/getting-started/quickstart/#7-deploy), with two differences. This actuator declares `payment`, so it needs the Maker plan, and the free Sandbox refuses it with `402` (the Sandbox can send messages, but has no payment providers). It also needs providers. Set your payment and messaging credentials under Providers in the dashboard's Settings before you deploy, or the platform refuses the deploy. `actuate deploy` checks both before it uploads anything and stops there, which uses no deploy. An upload that the platform itself refuses would count: see the [deploy budget](/docs/reference/limits/#deploy-budget).
 
 ## Next
 

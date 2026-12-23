@@ -104,7 +104,7 @@ An event can arrive before the run reaches its wait, for example when a customer
 
 ## Combining waits
 
-Waits run one at a time; there is no `Promise.all` over steps. A common pattern is a wait with a timeout followed by a reminder and a second, longer wait:
+`Promise.all` over `ctx.step.do` fails, because steps run one at a time, and `actuate check` reports it. To do several things at once, use `Promise.all` inside one step. A common pattern is a wait with a timeout followed by a reminder and a second, longer wait:
 
 ```ts
 let paid = await ctx.step.waitForEvent("payment", { event: `payment.${bookingId}`, timeout: "2 hours" });

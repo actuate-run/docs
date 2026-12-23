@@ -139,7 +139,17 @@ curl localhost:8787/tables/greetings
 curl 'localhost:8787/tables/greetings?format=csv'
 ```
 
-## 5. Test it
+## 5. Give it to an agent
+
+`actuate dev` serves the actuator as an MCP tool, with no account or token. In Claude Code, for example:
+
+```bash
+claude mcp add --transport http hello http://localhost:8787/mcp
+```
+
+Ask it to greet someone. The agent sees one tool, `hello`, with your `InputSchema` as its arguments. The call returns while the run sleeps, with a `runId`; the agent gets the result later from the second tool, `actuate_get_run`. Any MCP client on your machine that takes a URL works. Requires `@actuate/cli` 0.8 or later.
+
+## 6. Test it
 
 ```bash
 npx actuate test
@@ -173,7 +183,7 @@ test("greets, sleeps, then follows up", async () => {
 
 See [unit tests with testActuator](/docs/guides/best-practices/#unit-tests-with-testactuator) for the rest of what a test can do.
 
-## 6. Deploy
+## 7. Deploy
 
 ```bash
 npx actuate login     # paste a Full token from the dashboard: Settings → API tokens

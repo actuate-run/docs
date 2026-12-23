@@ -164,6 +164,7 @@ When it is ready it prints what to do next:
 ```text
   hello running at http://localhost:8787
 
+  Agents (MCP):    claude mcp add --transport http hello http://localhost:8787/mcp
   Start a run:     npx actuate run '{...}' --local
   Runs and rows:   npx actuate logs [runId] --local
   Post an event:   npx actuate event <key> '{}' --local
@@ -307,6 +308,7 @@ actuate check [file] [--platform] [--plan <plan>] [--offline] [--json]
 | `no-provider-outside-step` | error | Calls on `ctx.messaging`, `ctx.payment`, `ctx.llm` or `ctx.http` |
 | `no-nondeterminism-outside-step` | error | `Date.now()`, `new Date()` with no arguments, `Math.random()`, `crypto.randomUUID()`, `performance.now()` |
 | `no-commit-outside-step` | error | `ctx.db.commitWithStep()`, which queues writes for the step that is running |
+| `no-parallel-steps` | error | `ctx.step.do` started together with another step in `Promise.all([...])` (or `allSettled`, `race`, `any`): steps run one at a time, so the run would fail. A warning for `Promise.all(items.map(...))` over `ctx.step.do`, which works for one item and fails for two |
 | `no-notify-outside-step` | error | `ctx.notifyOwner()`, which sends a message, so outside a step it would send again on every replay |
 | `db-write-outside-step` | warning | `ctx.db.query`, `ctx.db.first` or `` ctx.db.sql`...` `` whose SQL literal starts with `INSERT`, `UPDATE`, `DELETE` or `REPLACE`, and each such statement in a `ctx.db.batch([...])`, written as `` ctx.db.statement`...` `` or `{ sql: "..." }` |
 

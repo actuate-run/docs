@@ -52,7 +52,7 @@ The runtime stores the result as JSON, and **you get back the JSON round-trip, o
   ```
 
 - Names are 1 to 200 characters.
-- Steps cannot be nested. Calling any `ctx.step.*` inside a `ctx.step.do` function throws.
+- Steps run one at a time. Calling any `ctx.step.*` inside a `ctx.step.do` function throws, and so does starting two with `Promise.all`. To do several things at once, use `Promise.all` inside one step.
 - Names are how replay finds results. If a run in flight replays against code in which you renamed a step, that step runs again. On the hosted platform a run keeps the version it started on, so a deploy doesn't do this to runs in flight, but [retrying a failed run](/docs/guides/retry-and-rollback/#retry-a-failed-run) moves it to the current version. In `actuate dev` and a self-hosted runtime, a deploy changes the code of every run, including those in flight.
 
 ## Retries and backoff
