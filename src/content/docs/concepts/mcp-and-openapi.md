@@ -209,6 +209,6 @@ The same guarantees are available over plain HTTP, with the [`Idempotency-Key` h
 
 ## Self-hosted
 
-The MCP server, OAuth sign-in and OpenAPI document are part of the hosted platform. The open-source runtime exposes the same generated JSON Schema at `GET /` (see [Runtime HTTP API](/docs/reference/runtime-http/#describe)) and validates input on `/run` and `/webhook` in the same way.
+OAuth sign-in, the account-wide endpoint and the OpenAPI document are part of the hosted platform. The open-source runtime serves its one actuator [over MCP](/docs/reference/runtime-http/#mcp) too, with a bearer token. It also exposes the same generated JSON Schema at `GET /` (see [Runtime HTTP API](/docs/reference/runtime-http/#describe)) and validates input on `/run` and `/webhook` in the same way.
 
 See [Deterministic agent tools](/docs/guides/agent-tools/) for how to design actuators for agents.

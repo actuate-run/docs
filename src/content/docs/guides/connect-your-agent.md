@@ -3,7 +3,9 @@ title: Connect your agent
 description: Add a deployed actuator to Claude, ChatGPT, Cursor, Claude Code or your own agent as an MCP tool, by signing in or with an agent token.
 ---
 
-Every deployed actuator is an MCP tool. Its `name` is the tool name, its `description` is what the model reads, and its `InputSchema` is the argument schema. The gateway rejects arguments that don't fit the schema before any of your code runs.
+Every deployed actuator is an MCP tool. So is one running under `actuate dev`, at `http://localhost:8787/mcp` with no account or token, which is the quickest way to try yours with an agent (see [MCP on the runtime](/docs/reference/runtime-http/#mcp)). This page is about the hosted endpoint. To have an agent write actuators rather than call them, see [Let an agent build actuators](/docs/guides/build-with-an-agent/).
+
+The tool comes from the actuator. Its `name` is the tool name, its `description` is what the model reads, and its `InputSchema` is the argument schema. The gateway rejects arguments that don't fit the schema before any of your code runs.
 
 There are two ways to connect a client:
 
@@ -84,7 +86,7 @@ A connection is an agent token that the client manages for you:
 - Connections appear under **API tokens** in **Settings**, tagged **connected app** and named after the app. The row keeps the same ID for the life of the connection, so its limits and analytics carry over between refreshes. Signing in again from scratch creates a new connection with a new ID.
 - **Revoke** it there to disconnect the app. The gateway stops accepting it within 30 seconds. A client can also end its own connection through the [revocation endpoint](/docs/reference/platform-api/#oauth-endpoints).
 
-Sign-in is part of the hosted platform. The [open-source runtime](/docs/guides/self-hosting/) has no MCP endpoint.
+Sign-in is part of the hosted platform. The [open-source runtime](/docs/guides/self-hosting/) serves MCP [with a bearer token](/docs/reference/runtime-http/#mcp).
 
 ## Use an agent token
 

@@ -30,6 +30,7 @@ export const sidebar = [
     label: "Guides",
     items: [
       "guides/connect-your-agent",
+      "guides/build-with-an-agent",
       "guides/agent-tools",
       "guides/best-practices",
       "guides/alerts",

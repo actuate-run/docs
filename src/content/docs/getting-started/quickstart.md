@@ -139,7 +139,17 @@ curl localhost:8787/tables/greetings
 curl 'localhost:8787/tables/greetings?format=csv'
 ```
 
-## 5. Test it
+## 5. Give it to an agent
+
+`actuate dev` serves the actuator as an MCP tool, with no account or token. In Claude Code, for example:
+
+```bash
+claude mcp add --transport http hello http://localhost:8787/mcp
+```
+
+Ask it to greet someone. The agent sees one tool, `hello`, with your `InputSchema` as its arguments. The call returns while the run sleeps, with a `runId`; the agent gets the result later from the second tool, `actuate_get_run`. Any MCP client on your machine that takes a URL works. Requires `@actuate/cli` 0.8 or later.
+
+## 6. Test it
 
 ```bash
 npx actuate test
@@ -173,14 +183,14 @@ test("greets, sleeps, then follows up", async () => {
 
 See [unit tests with testActuator](/docs/guides/best-practices/#unit-tests-with-testactuator) for the rest of what a test can do.
 
-## 6. Deploy
+## 7. Deploy
 
 ```bash
-npx actuate login     # paste a Full token from the dashboard: Settings → API tokens
+npx actuate login     # opens the dashboard: check the code and allow it
 npx actuate deploy
 ```
 
-New tokens are **Agent** tokens by default, which can only start and read runs; choose **Full** for the CLI. `actuate login` checks the token and refuses an Agent token.
+`login` shows a code and opens the dashboard, where you sign in and allow it. That works over SSH too, because the page can be open on any computer. See [`actuate login`](/docs/reference/cli/#actuate-login) for using a token instead.
 
 Before it uploads anything, `deploy` runs [`actuate check`](/docs/reference/cli/#actuate-check) and the platform's [deploy checks](/docs/reference/cli/#the-deploy-checks) for your plan, and stops on errors. Nothing is uploaded then, so no deploy is used; an upload the platform refuses would count against your [deploy budget](/docs/reference/limits/#deploy-budget). Then it bundles `actuator.ts`, sends `actuate.config.json` as the configuration, and prints the actuator's webhook, MCP, OpenAPI and dashboard URLs. To see what a deploy would send, and run the checks without deploying, use `npx actuate deploy --dry-run`. If something doesn't work, `npx actuate doctor` checks Node, the project, providers and your login.
 

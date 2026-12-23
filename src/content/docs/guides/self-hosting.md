@@ -5,11 +5,11 @@ description: Run an actuator on your own Cloudflare account or any workerd host 
 
 The step engine is open source. `@actuate/runtime` runs one actuator as a Worker plus a SQLite-backed Durable Object, on Cloudflare or on plain `workerd`, with no Actuate account. It is the same engine `actuate dev` runs, and the Actuate repository tests it end to end on `workerd`.
 
-You get durable steps, sleeps, events, approvals and questions, cron schedules, the actuator's SQLite database and the [runtime HTTP API](/docs/reference/runtime-http/), behind your own `ACTUATE_TOKEN` and `ACTUATE_RUN_TOKEN`. You bring your own provider adapters.
+You get durable steps, sleeps, events, approvals and questions, cron schedules, the actuator's SQLite database the [MCP endpoint](/docs/reference/runtime-http/#mcp) and the [runtime HTTP API](/docs/reference/runtime-http/), behind your own `ACTUATE_TOKEN` and `ACTUATE_RUN_TOKEN`. You bring your own provider adapters.
 
 You don't get the following, because it is part of the hosted platform:
 
-- the MCP endpoint, OAuth sign-in for MCP clients, and the OpenAPI document;
+- OAuth sign-in for MCP clients, one MCP endpoint for several actuators, and the OpenAPI document;
 - the dashboard, accounts and API tokens, and managed provider setup;
 - [alerts](/docs/guides/alerts/). The runtime notifies nobody when a run fails or a wait is about to expire;
 - [version pinning, retry and rollback](/docs/guides/retry-and-rollback/). Redeploying replaces the code for every run, including runs in flight, and a failed run stays failed (start a new one with the same input instead);

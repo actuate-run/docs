@@ -3,7 +3,7 @@ title: Runtime HTTP API
 description: Every route of the open-source runtime served by actuate dev and self-hosted workers, with auth rules and environment variables.
 ---
 
-The open-source runtime (`@actuate/runtime/worker`) serves one actuator over HTTP. This is the API you talk to under `actuate dev` at `http://localhost:8787` and when you [self-host](/docs/guides/self-hosting/). The hosted platform puts its own gateway in front, with MCP, OpenAPI and account authentication. The [Platform API](/docs/reference/platform-api/) reference covers its routes.
+The open-source runtime (`@actuate/runtime/worker`) serves one actuator over HTTP. This is the API you talk to under `actuate dev` at `http://localhost:8787` and when you [self-host](/docs/guides/self-hosting/). The hosted platform puts its own gateway in front, with OAuth sign-in, OpenAPI and account authentication. The [Platform API](/docs/reference/platform-api/) reference covers its routes.
 
 All responses are JSON unless this page says otherwise. The runtime ignores trailing slashes.
 
@@ -12,7 +12,7 @@ All responses are JSON unless this page says otherwise. The runtime ignores trai
 Routes are **public**, **run** or **admin**.
 
 - **Admin** routes require `Authorization: Bearer <ACTUATE_TOKEN>`, the owner's token, and return `401 {"error":"unauthorized"}` without it.
-- **Run** routes (describe the actuator, start a run, read one run) also accept `Authorization: Bearer <ACTUATE_RUN_TOKEN>`. That is the token to give your agent. Every other route answers it with `403`, so an agent can't approve its own run, answer an input step, fetch approval links, post events, cancel runs or read tables.
+- **Run** routes (describe the actuator, start a run, read one run, and [MCP](#mcp), which does the same three) also accept `Authorization: Bearer <ACTUATE_RUN_TOKEN>`. That is the token to give your agent. Every other route answers it with `403`, so an agent can't approve its own run, answer an input step, fetch approval links, post events, cancel runs or read tables.
 - **Public** routes never need a token. `/webhook` needs its own secret, and the signed token in the link protects `/approve`.
 
 :::caution[Never give your agent ACTUATE_TOKEN]
@@ -34,6 +34,7 @@ The only exception is `ACTUATE_DEV=1`, which `actuate dev` sets for you. Routes 
 | `POST` | [`/providers/:kind/webhook`](#provider-webhooks) | your verifier | A provider webhook, delivered as an event, or a button click. Only with `providerWebhook` or `providerInteractions` |
 | `GET` | [`/`](#describe) | run | Describe the actuator |
 | `POST` | [`/run`](#run) | run | Start a run (trigger `api`) |
+| `POST` | [`/mcp`](#mcp) | run | The actuator as an MCP tool (trigger `mcp`) |
 | `GET` | [`/runs`](#runs) | admin | List runs |
 | `GET` | [`/runs/:runId`](#get-a-run) | run | A run with its steps and logs |
 | `POST` | [`/runs/:runId/cancel`](#cancel-and-resume) | admin | Cancel a run |
@@ -48,8 +49,6 @@ The only exception is `ACTUATE_DEV=1`, which `actuate dev` sets for you. Routes 
 | `GET` | [`/tables/:name`](#tables) | admin | Read a table as JSON or CSV |
 
 Unknown routes return `404 {"error":"not found"}`. Unexpected errors return `500 {"error":"<message>"}`, with secret config values replaced.
-
-There is no `/mcp` route, because the hosted platform's gateway serves the MCP endpoint, not this runtime. Callers reach a self-hosted actuator over these routes, usually `POST /run` with `ACTUATE_RUN_TOKEN`.
 
 ## The run record
 
@@ -176,6 +175,28 @@ The route needs no admin token, because verification is your function's job.
 | `400 {"error":"Invalid input","issues":[...]}` | The body failed the input schema; `issues` are Zod issues |
 
 The request returns once the first pass ends, so a run that does not wait comes back `COMPLETED` with its output.
+
+## MCP
+
+`POST /mcp` serves the actuator as an MCP tool over Streamable HTTP. Requires `@actuate/runtime` 0.8 or later. Point any MCP client at it:
+
+```bash
+# under actuate dev: no token
+claude mcp add --transport http hello http://localhost:8787/mcp
+
+# self-hosted
+claude mcp add --transport http hello https://my-actuator.example.com/mcp \
+  --header "Authorization: Bearer $ACTUATE_RUN_TOKEN"
+```
+
+The endpoint has two tools: the actuator, and `actuate_get_run`, which reads a run that was still waiting when its call returned. Results, [receipts](/docs/guides/connect-your-agent/#the-receipt), [tool errors](/docs/guides/connect-your-agent/#tool-errors), [idempotency keys](/docs/concepts/mcp-and-openapi/#idempotent-receipts) and [protocol versions](/docs/concepts/mcp-and-openapi/#protocol-versions) work as on the hosted platform, and so do [tasks](/docs/guides/connect-your-agent/#tasks), for clients that support them. The differences:
+
+- **Sign-in is a bearer token.** There is no OAuth, so a client that only supports sign-in (Claude on the web, for example) can't connect. Give agents `ACTUATE_RUN_TOKEN`. It can do no more here than over HTTP, so it can't approve, answer, post events or cancel.
+- **`actuate_list_runs` and `actuate_cancel_run` aren't there.** A client using `ACTUATE_TOKEN` can cancel a task with `tasks/cancel`. With the run token that is acknowledged and changes nothing.
+- **A task's `ttlMs` is `null`**, because the runtime never deletes runs, and its `taskId` is the run ID.
+- **Any run token can read any run whose ID it has.** The runtime doesn't record which agent started a run.
+
+`GET` and `DELETE` answer `405`: the endpoint opens no streams and keeps no sessions to end. The legacy HTTP+SSE transport is on the hosted platform only.
 
 ## Runs
 
